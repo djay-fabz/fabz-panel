@@ -4459,7 +4459,7 @@ function visIDag() {
   const kal = (D.kalender?.begivenheder || []).filter(e => e.start.slice(0, 10) <= idag && e.slut.slice(0, 10) >= idag)
     .sort((a, b) => (a.heldag ? 0 : 1) - (b.heldag ? 0 : 1) || a.start.localeCompare(b.start));
   const dagensJobs = jobs().filter(j => j.dato === idag);
-  const henv = (D.henvendelser || []).filter(x => ["Ny", "Tilbud sendt"].includes(x.status));
+  const henv = (D.henvendelser || []).filter(x => H_AABNE.includes(x.status));
   const næste = jobs().slice(0, 4);
 
   // dagens plan
@@ -5798,7 +5798,8 @@ const rensPunkt = x => ({tekst: x.tekst, ...(x.min != null && x.min !== "" ? {mi
 const H_TYPER = ["Erhverv", "Bryllup", "Privatfest", "Efterskole", "Løb", "Klub", "Andet"];
 const H_KILDER = ["Hjemmeside", "Google", "Anbefaling", "Eksisterende kunde", "Facebook-annonce", "Facebook", "Instagram",
                   "LinkedIn-annonce", "LinkedIn", "Google-annonce", "Venue", "Netværk", "Telefon", "Mail", "Andet"];
-const H_STATUS = ["Ny", "Tilbud sendt", "Booket", "Sagt nej", "Intet svar", "Dato optaget"];
+const H_STATUS = ["Ny", "Svaret", "Møde", "Tilbud sendt", "Booket", "Sagt nej", "Intet svar", "Dato optaget"];   // Svaret og Møde: Fabz OS Deals (#75)
+const H_AABNE = ["Ny", "Svaret", "Møde", "Tilbud sendt"];   // samme som H_AABNE i fabz_henvendelser.py
 const FQ = {vis: null, valgt: null, alle: false, ny: {}, ret: {}, kladder: {}};
 // Samme regler som Salg (Oscar 29/10): nyt klik på samme forespørgsel, klik udenfor, × og Esc lukker. Ugemte rettelser bliver en kladde.
 function fqUgemt() {
@@ -5813,7 +5814,7 @@ function fqÅbn(id) {
   tegn();
 }
 function fqLuk() { fqGemKladde(); FQ.vis = null; FQ.valgt = null; FQ.ret = {}; tegn(); }
-const pillKlasse = s => ({"Ny": "blå", "Tilbud sendt": "gul", "Booket": "grøn"})[s] || "";
+const pillKlasse = s => ({"Ny": "blå", "Svaret": "blå", "Møde": "blå", "Tilbud sendt": "gul", "Booket": "grøn"})[s] || "";
 // alder på en åben forespørgsel (skitse panel-opfoelgning, Oscar ja 29/10): dage siden status blev sat, gul fra 5, rød fra 14
 const forespAlder = x => { const fra = x.status_dato || x.modtaget; return fra ? Math.max(0, Math.round((dag(iDag()) - dag(fra)) / 864e5)) : 0; };
 function optagetDato(dato) {
@@ -5881,12 +5882,12 @@ function foreIDag() {
 }
 function visForesp() {
   const rows = (D.henvendelser || []).slice().sort((a, b) => (b.modtaget || "").localeCompare(a.modtaget || "") || b.id - a.id);
-  const åbne = rows.filter(x => ["Ny", "Tilbud sendt"].includes(x.status)).sort((a, b) => forespAlder(b) - forespAlder(a)), andre = rows.filter(x => !["Ny", "Tilbud sendt"].includes(x.status));
+  const åbne = rows.filter(x => H_AABNE.includes(x.status)).sort((a, b) => forespAlder(b) - forespAlder(a)), andre = rows.filter(x => !H_AABNE.includes(x.status));
   const række = x => h("button", {type: "button", class: "r række" + (FQ.vis === "h" && FQ.valgt === x.id ? " valgt" : ""), disabled: x.id === "…", onclick: () => fqÅbn(x.id)},
     h("div", {class: "n"}, h("div", {class: "titel"}, x.kunde || "?", x.id === "…" ? h("span", {class: "muted lille"}, "  gemmes …") : null),
       h("div", {class: "meta"}, h("span", {}, x.type), x.eventdato ? h("span", {}, "event " + kortDatoÅr(x.eventdato)) : null,
         x.pris != null ? h("span", {}, kr(x.pris)) : null, h("span", {}, "fra " + x.kilde))),
-    ["Ny", "Tilbud sendt"].includes(x.status) && x.id !== "…"
+    H_AABNE.includes(x.status) && x.id !== "…"
       ? h("span", {class: "pill " + pillKlasse(x.status)}, x.status)   // uden alder i dage (Oscar 8/11)
       : h("span", {class: "pill " + pillKlasse(x.status)}, x.status));
   const venstre = h("div", {class: "liste-kol"},
