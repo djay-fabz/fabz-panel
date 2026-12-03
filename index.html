@@ -5389,8 +5389,8 @@ function nyOpgaveForm() {
   return h("div", {class: "kort2"},
     h("div", {class: "kh"}, h("h2", {}, "Ny opgave"), h("button", {class: "x", type: "button", onclick: () => { OP.vis = null; tegn(); }}, "×")),
     felt("Titel", inp(n, "titel", {placeholder: "Hvad skal gøres?"})),
-    felt("Formål", tekstfelt(n, "formaal", {rows: 2, placeholder: "Hvorfor? Hvad er målet?"})),
-    felt("Færdig når (ét krav pr. linje)", tekstfelt(n, "krav", {rows: 3, placeholder: "Fx Mailen er sendt"})),
+    felt("Formål (valgfrit)", tekstfelt(n, "formaal", {rows: 2, placeholder: "Hvorfor? Hvad er målet?"})),
+    felt("Færdig når (valgfrit, ét krav pr. linje)", tekstfelt(n, "krav", {rows: 3, placeholder: "Fx Mailen er sendt"})),
     h("div", {class: "felter3"},
       felt("Deadline", datoInput(n.deadline, v => { n.deadline = v; })),
       felt("Kan ikke løses før", datoInput(n.ikke_foer, v => { n.ikke_foer = v; })),
@@ -5402,8 +5402,9 @@ function nyOpgaveForm() {
     felt("Job (valgfrit)", sel(jobValg(n.job_noegle), n, "job_noegle")),
     h("button", {class: "btn primaer stor", type: "button", style: "margin-top:12px", onclick: () => {
       const krav = (n.krav || "").split("\n").map(x => x.trim()).filter(Boolean);
-      if (!(n.titel || "").trim() || !(n.formaal || "").trim() || !krav.length) { alert("Titel, formål og mindst ét krav skal udfyldes."); return; }
-      const j = {titel: n.titel.trim(), formaal: n.formaal.trim(), faerdig_naar: krav.map(k => ({krav: k})),
+      if (!(n.titel || "").trim()) { alert("Titel skal udfyldes."); return; }   // formål og færdig når er valgfri (Oscar 24/11, #40); tom færdig når = titlen
+      const j = {titel: n.titel.trim(), faerdig_naar: (krav.length ? krav : [n.titel.trim()]).map(k => ({krav: k})),
+        ...((n.formaal || "").trim() ? {formaal: n.formaal.trim()} : {}),
         ...Object.fromEntries(["deadline", "ikke_foer", "prioritet", "estimat", "kategori", "type", "foerste_skridt", "job_noegle"].filter(k => String(n[k] ?? "").trim()).map(k => [k, String(n[k]).trim()]))};
       kør("opret", ["@json"], {json: j, tekst: `Ny opgave '${j.titel}'`, efter: ["opgaver"], med: () => {
         D.opgaver.push({...j, id: "…", status: "Ikke startet", faerdig_naar: j.faerdig_naar.map(k => ({...k, ok: false})), estimat: j.estimat ? Number(j.estimat) : undefined});
