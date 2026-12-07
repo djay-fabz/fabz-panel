@@ -3968,7 +3968,7 @@ const planIMorgen = () => new Date().getHours() >= 15;   // Oscar 11/11: planlæ
 const nuHHMM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, "0")}.${String(d.getMinutes()).padStart(2, "0")}`; };
 const kr = v => `${Math.round(Number(v) || 0).toLocaleString("da-DK")} kr.`;
 const FD = {åben: null, valgt: null};
-// Udstyr til foråret (Oscar 10/11, skitse panel-udstyrsmaal-og-tilbud): puljen "Nyt anlæg" i Saxo med mål, frist og dele. I Økonomi under "måneder dækket" (flyttet fra I dag 11/11)
+// Udstyr til foråret (Oscar 10/11, skitse panel-udstyrsmaal-og-tilbud): puljen "Nyt anlæg" på Panel opsparinger med mål, frist og dele. I Økonomi under "måneder dækket" (flyttet fra I dag 11/11)
 const UD = {åben: false};
 function udstyrsLinje() {
   const p = (D.mo?.overblik?.puljer || []).find(x => x.navn === "Nyt anlæg");
@@ -3994,7 +3994,7 @@ function dinePenge() {
   const rk = [];
   // lønnen d. 1 står altid, stille (Oscar 12/11, R2, skitse panel-dine-penge-loen): ingen farve, når den er dækket, kun et rødt mærke, når den mangler.
   // Samme regnestykke som Til d. 1-bjælken (B − Husleje d. 1 − det firmaet kan give − klubjobs på vej) og samme beløb, som Spørg sender med (--d1)
-  if (F && F.B && RD.loen_dato && RD.loen_dato === P.d1.dato) { const M = Math.ceil((F.B - F.saxo - (RD.loen_d1 ?? RD.loen_naeste ?? 0) - F.Y) / 100) * 100;
+  if (F && F.B && RD.loen_dato && RD.loen_dato === P.d1.dato) { const M = Math.ceil((F.B - F.hus - (RD.loen_d1 ?? RD.loen_naeste ?? 0) - F.Y) / 100) * 100;
     rk.push(h("span", {}, `Løn d. ${kortDato(RD.loen_dato)}`), h("b", {class: "dp-loen"}, `${krKort(F.B)} kr.`, M > 0 ? h("span", {class: "dp-mk"}, `mangler ${krKort(M)}`) : " ✓"), h("div", {class: "dp-lin"})); }
   rk.push(...r("Firmakontoen, frit efter d. 1", `${krKort(frit)} kr.`, frit < 0));   // "løn" er kun hele lønnen (Oscar 13/11)
   if (HB) rk.push(...r("Husleje d. 1 + Buffer", HB.saldo >= HB.maal ? `${krKort(HB.maal)} af ${krKort(HB.maal)} kr. ✓` : `${krKort(HB.saldo)} af ${krKort(HB.maal)} kr.`));
@@ -4016,7 +4016,7 @@ function dinePenge() {
   const spørg = async () => { const b = Math.round(Number(String(DP.kr).replace(/\./g, "").replace(",", ".")));
     if (!(b > 0)) return alert("Skriv beløbet i kr.");
     DP.venter = true; DP.svar = null; tegn();
-    try { const sv = await kørOgVent("raad", [String(b), ...(F ? [`--d1=${Math.round(F.B)}`, `--husleje=${Math.round(F.saxo)}`] : [])]);
+    try { const sv = await kørOgVent("raad", [String(b), ...(F ? [`--d1=${Math.round(F.B)}`, `--husleje=${Math.round(F.hus)}`] : [])]);
       DP.svar = !sv ? {fejl: INTET_SVAR} : sv.status === "FEJL" ? {fejl: sv.fejl} : {hvad: DP.hvad.trim(), kr: b, linjer: sv.info.filter(l => !/^OK/.test(l))};
     } catch (e) { DP.svar = {fejl: e.message}; }
     DP.venter = false; tegn(); };
@@ -5207,7 +5207,7 @@ function planListeRække(o) {
 }
 // ---------- Salg som fast række øverst i Opgaver, og sprint 2-4 samme dag (Oscar 12/11, skitse panel-opgaver-faste-haster) ----------
 // Under planlægning: + Før frokost / + Efter frokost / + Hvis der er tid lægger næste sprint i planen (ekstra_sprint). Salg-kortet siger så "1 sprint mere i dag"
-const erSprintPunkt = x => /^Salg 30 min \(sprint (\d+) af (\d+)\)$/.test((x?.tekst || "").trim());
+const erSprintPunkt = x => /^Salg \d+ min \(sprint (\d+) af (\d+)\)$/.test((x?.tekst || "").trim());
 function næsteSprintNr(p) {
   const nr = ["foer_frokost", "efter_frokost", "hvis_tid"].flatMap(k => p[k]).filter(erSprintPunkt).map(x => +x.tekst.match(/sprint (\d+)/)[1]);
   return nr.length ? Math.max(...nr) + 1 : ugeSprints(p.dato, true) + 1;
@@ -5217,7 +5217,7 @@ function salgFastRække() {
   const over = å.filter(o => o.deadline && o.deadline < idag).length, mål = sprintMål(), n = ugeSprints(idag);
   const p = OP.vis === "plan" ? OP.plan : null, næste = p ? næsteSprintNr(p) : null;
   const valg = p ? (p.enkelt ? [["foer_frokost", "+ Plan"], ["hvis_tid", "+ Hvis der er tid"]] : [["foer_frokost", "+ Før frokost"], ["efter_frokost", "+ Efter frokost"], ["hvis_tid", "+ Hvis der er tid"]]) : [];
-  const læg = hv => { const nl = p[hv].findIndex(x => /^Nedlukning/.test(x.tekst || "")); p[hv].splice(nl < 0 ? p[hv].length : nl, 0, {tekst: `Salg 30 min (sprint ${næste} af ${mål})`, min: SPRINT_MIN, ekstra_sprint: true}); tegn(); };
+  const læg = hv => { const nl = p[hv].findIndex(x => /^Nedlukning/.test(x.tekst || "")); p[hv].splice(nl < 0 ? p[hv].length : nl, 0, {tekst: `Salg ${SPRINT_MIN} min (sprint ${næste} af ${mål})`, min: SPRINT_MIN, ekstra_sprint: true}); tegn(); };
   return h("div", {class: "fast-r"},
     h("button", {class: "fast-top", type: "button", onclick: () => { fane = "salg"; SG.alleÅben = false; tegn(); window.scrollTo(0, 0); }},
       h("b", {}, "Salg"), h("span", {class: "muted lille"}, `${n} af ${mål} sprints i denne uge · ${å.length} opkald` + (over ? `, ${over} over frist` : "")), h("span", {class: "spacer"}), h("span", {class: "muted"}, "›")),
@@ -5583,7 +5583,7 @@ function planDagLinje(p) {   // "Ons 11/11 · 09.50-16.00 · frokost efter kalen
 // "Dynaudio A/S" → "Dynaudio", "Skovby Møbelfabrik A/S" → "Skovby", "DK Company A/S" → "DK Company" (Oscar 11/11: korte navne, så linjen ikke klippes)
 const kortFirma = n => { const o = String(n || "").replace(/\s*\(.*?\)/g, "").replace(/[,\s]+(A\/S|ApS|I\/S|IVS|K\/S|P\/S|a\/s|aps)\.?$/i, "").trim().split(/\s+/);
   return o.length > 1 && o[0].length > 3 && o[1].length >= 6 ? o[0] : o.slice(0, 2).join(" "); };
-const erSalgPunkt = x => !x?.ekstra_sprint && /^(Salg 30 min \(sprint \d+ af \d+\)|Ring til \d+ \(Salg\))$/.test((x.tekst || "").trim()) || (x.id != null && D.opgaver.some(o => o.id === x.id && o.job_opgave === "salg"));
+const erSalgPunkt = x => !x?.ekstra_sprint && /^(Salg \d+ min \(sprint \d+ af \d+\)|Ring til \d+ \(Salg\))$/.test((x.tekst || "").trim()) || (x.id != null && D.opgaver.some(o => o.id === x.id && o.job_opgave === "salg"));
 function salgFravalg(p, x) {   // "Ikke i dag": en kort grund, punktet streges over, og fabz.py plan lukker dagens salgsopgave med grunden (fredagsstatus)
   if (p.salg_fravalg) return h("div", {class: "pl-salg"}, h("span", {class: "muted", style: "flex:1"}, "Ikke i dag: " + p.salg_fravalg),
     h("button", {class: "pl-lnk", type: "button", onclick: () => { delete p.salg_fravalg; tegn(); }}, "Fortryd"));
@@ -6982,7 +6982,7 @@ function visSalg() {
   // Status øverst (Oscar 28/10): hvad der skal ske i dag, ellers grønt
   const maal = salgMaal(), ugedag = ["Sø", "Ma", "Ti", "On", "To", "Fr", "Lø"][dag(idag).getDay()];
   const sprintRest = !!sprintIDag(idag) && !dagsSprintKlaret(idag);
-  const dele = [iDagL.length ? `følg op på ${iDagL.length} ${iDagL.length === 1 ? "kunde" : "kunder"}` : null, sprintRest ? "tag 30 min salg" : null].filter(Boolean);
+  const dele = [iDagL.length ? `følg op på ${iDagL.length} ${iDagL.length === 1 ? "kunde" : "kunder"}` : null, sprintRest ? `tag ${SPRINT_MIN} min salg` : null].filter(Boolean);
   const status = h("div", {class: "side bred", style: "padding-bottom:0"}, h("div", {class: "skat-status salg-status " + (dele.length ? "y" : "g faerdig")},
     h("div", {class: "skat-titel"}, dele.length ? "I dag: " + dele.join(" og ") : "✓ Salget er klaret i dag")));
   // Dagsliste først (Oscar 6/11): det hele fra før ligger i Alle kunder og tal
@@ -7099,7 +7099,7 @@ const ringetOp = (dato = iDag()) => (D.salgslog || []).filter(x => x.dato === da
 function startSprint(min) {
   const sp = {dato: iDag(), start: Date.now(), min};
   lager.set(SPRINT_NØGLE, JSON.stringify(sp));
-  kør("salg-sprint-start", [`--dato=${sp.dato}`, `--start=${sp.start}`, `--min=${min}`], {tekst: min === SPRINT_MIN ? "30 min salg startet" : "10 min mere startet", efter: ["salgssprints"]});
+  kør("salg-sprint-start", [`--dato=${sp.dato}`, `--start=${sp.start}`, `--min=${min}`], {tekst: min === SPRINT_MIN ? `${SPRINT_MIN} min salg startet` : "10 min mere startet", efter: ["salgssprints"]});
 }
 // "Om X dage" (Oscar 17/11: "få lavet dage til måneder over 30 dage"): over 30 dage står det i måneder
 const omTekst = n => n <= 0 ? "I dag" : n === 1 ? "I morgen" : n <= 30 ? `Om ${n} dage` : (m => `Om ca. ${m} ${m === 1 ? "måned" : "måneder"}`)(Math.max(1, Math.round(n / 30.44)));
@@ -7115,7 +7115,7 @@ function sprintUr() {   // hvert sekund: uret og baren, en ny tegning når tiden
   const idag = iDag(), o = (D.opgaver || []).find(x => x.job_opgave === "salg" && x.deadline === idag && x.status !== "Færdig");
   if (o && !sprintUr.lukker && dagsSprintKlaret(idag)) {
     sprintUr.lukker = true;
-    kør("salg-sprint-klaret", [`--dato=${idag}`], {tekst: "30 min salg klaret", efter: ["opgaver"], med: () => { o.status = "Færdig"; o.faerdig_dato = idag; }});
+    kør("salg-sprint-klaret", [`--dato=${idag}`], {tekst: `${SPRINT_MIN} min salg klaret`, efter: ["opgaver"], med: () => { o.status = "Færdig"; o.faerdig_dato = idag; }});
   }
 }
 setInterval(sprintUr, 1000);
@@ -7173,7 +7173,7 @@ function salgDagKort(påIDag = false) {   // påIDag (Oscar 8/11: "jeg vil se de
   const iDagKlaret = salgSprints().filter(s => s.dato === idag && sprintKlaret(s)).length;
   if (dagsSprintKlaret(idag) && iDagKlaret < planSprints && uge < mål) { const rest = planSprints - iDagKlaret;
     return [færdig(`Du har ${rest} sprint mere i dag · ${ringetOp(idag)} ringet op indtil nu`, `Start sprint ${uge + 1} af ${mål}`, SPRINT_MIN)]; }
-  if (dagsSprintKlaret(idag)) return [færdig(`✓ 30 min salg klaret · ${ringetOp(idag)} ringet op`, "10 min mere", EKSTRA_MIN)];
+  if (dagsSprintKlaret(idag)) return [færdig(`✓ ${SPRINT_MIN} min salg klaret · ${ringetOp(idag)} ringet op`, "10 min mere", EKSTRA_MIN)];
   // ugedagene: klaret ✓, i dag, og de dage der ikke skal bruges i denne uge er dæmpede
   const mandag = ugeMandag(idag), hverdag = (dag(idag).getDay() + 6) % 7 < 5;
   let mangler = mål - uge - (hverdag ? 1 : 0);
@@ -7183,7 +7183,7 @@ function salgDagKort(påIDag = false) {   // påIDag (Oscar 8/11: "jeg vil se de
     return h("div", {class: kl}, n + (ok ? " ✓" : ""));
   }));
   return [h("div", {class: "sp-start"}, h("div", {}, h("h1", {}, `Sprint ${uge + 1} af ${mål}`, h("span", {class: "sp-lang"}, " denne uge")), h("span", {class: "muted"}, `${SPRINT_MIN} min salg · ${langDato(idag).toLowerCase()}`)),
-      h("button", {class: "btn primaer", type: "button", onclick: () => startSprint(SPRINT_MIN)}, "Start 30 min")), dage, ting.length ? liste() : null];
+      h("button", {class: "btn primaer", type: "button", onclick: () => startSprint(SPRINT_MIN)}, `Start ${SPRINT_MIN} min`)), dage, ting.length ? liste() : null];
 }
 // Ugens tragt under Cold call (Oscar 5/11, skitse 2): kun tal, til der er 50 opkald i alt. Derefter en konklusion: hvor flest falder fra, og bedste åbning.
 function ccUgeTal(mandag, idag) {
@@ -7348,13 +7348,13 @@ function klubDele(rest, P, mo, f = {}, st = null) {   // st: det, linjerne før 
   const plads = HB ? HB.maal - HB.saldo : (P.buffer?.maal || 0) - (P.buffer?.saldo || 0);
   if (f.buffer) { buf = f.buffer.kr; over -= buf; }
   else if (HB) { b1 = buf = Math.max(0, Math.min(over, HB.maerke - HB.saldo, plads)); over -= buf; }   // 1) op til mærket
-  // tæt på d. 1 (Oscar 13/11): fra den dag, Overfør fra Saxo til Lønkonto+ vises (3 bankdage før, fabz_saxo: Saxo udbetaler næste bankdag), når d. 1-pengene
-  // ikke frem og tilbage. Så bliver d. 1-delen på Lønkonto+ til lønnen, og kun det over mærket går til Saxo
-  // kun datoen tæller, ikke om opgaven er færdig (revision 13/11: efter Saxo-overførslen når et klubjob 28/11-30/11 heller ikke ud før d. 1). Opgaven laves af fabz_saxo; mangler den, bruges lønnens vis_fra (fejler på den sikre side)
-  const sxo = P.d1 && (D.opgaver || []).find(o => o.saxo_d1 === P.d1.dato), fra = sxo?.ikke_foer || sxo?.deadline || (mo.raad?.loen_dato === P.d1?.dato ? mo.raad.loen_vis_fra : null), tæt = !!(P.d1 && fra && iDag() >= fra && iDag() < P.d1.dato);
+  // tæt på d. 1 (Oscar 13/11): fra den dag, Overfør Husleje d. 1 vises (3 bankdage før, fabz_bankdage), når d. 1-pengene
+  // ikke frem og tilbage. Så bliver d. 1-delen på Lønkonto+ til lønnen, og kun det over mærket går til Månedskassen
+  // kun datoen tæller, ikke om opgaven er færdig (revision 13/11: efter overførslen af Husleje d. 1 når et klubjob 28/11-30/11 heller ikke ud før d. 1). Opgaven laves af fabz_bankdage; mangler den, bruges lønnens vis_fra (fejler på den sikre side)
+  const hOpg = P.d1 && (D.opgaver || []).find(o => o.husleje_d1 === P.d1.dato), fra = hOpg?.ikke_foer || hOpg?.deadline || (mo.raad?.loen_dato === P.d1?.dato ? mo.raad.loen_vis_fra : null), tæt = !!(P.d1 && fra && iDag() >= fra && iDag() < P.d1.dato);
   let blivD1 = 0;
   if (tæt && b1) { blivD1 = b1; buf -= b1; }
-  // over mærket tæller ikke som Saxo-del d. 1, så firmakontoen må give mere. Højst til lønnen d. 1 (revision 13/11: aldrig rød Til d. 1). Resten bliver på Lønkonto+ til d. 1
+  // over mærket tæller ikke som Husleje d. 1-del d. 1, så firmakontoen må give mere. Højst til lønnen d. 1 (revision 13/11: aldrig rød Til d. 1). Resten bliver på Lønkonto+ til d. 1
   let løn = 0;
   const vedFør = over;
   if (!f.buffer && P.d1 && mo.raad?.loen_dato === P.d1.dato && (mo.raad.loen_d1 ?? mo.raad.loen_naeste) != null) { const A = mo.raad.loen_d1 ?? mo.raad.loen_naeste, F0 = d1Fordeling(P, mo).firma + (st ? st.firma : 0), rum = Math.max(0, A - F0);
@@ -7366,13 +7366,16 @@ function klubDele(rest, P, mo, f = {}, st = null) {   // st: det, linjerne før 
   if (st && !f.buffer) { st.hb += buf + blivD1; fristP.forEach(d => { if (!f[d[0]]) st.p[d[1]] = (st.p[d[1]] || 0) + d[2]; }); st.firma += vedFør - løn; }   // det over mærket, der flyttes, hæver firmakontoens del
   return Object.assign([["buffer", HB ? "Husleje d. 1 + Buffer" : "Buffer", buf], ...fristP, anlæg ? ["anlaeg", "Nyt anlæg", Math.max(0, over)] : ["opsparing", P.opsparing?.navn || "Opsparing", Math.max(0, over)]], {løn: løn + blivD1});
 }
-function d1Fordeling(P, mo) {   // det firmakontoen skal give d. 1: regningerne (privat) minus Saxo-delen (Husleje d. 1) og klubjobs på Lønkonto+, plus det Victoria mangler,
+function kontoFor(del) {   // hvor en del af et klubjob står i Danske Bank (Oscar 2/12): skat, Husleje d. 1 + Buffer, resten (Opsparing, Nyt anlæg, Fabz-puljer)
+  return del === "skat" ? "Skat skyld (LÅST)" : del === "buffer" ? "Månedskassen" : "Panel opsparinger";
+}
+function d1Fordeling(P, mo) {   // det firmakontoen skal give d. 1: regningerne (privat) minus Husleje d. 1 (Månedskassen) og klubjobs på Lønkonto+, plus det Victoria mangler,
   // som Buffer over mærket ikke dækker. Samme tal i lønbjælken og på listen til d. 1 (revision 11/11), i hele kroner som listen
   const rd_ = mo.raad || {}, dato = P.d1?.dato, Y = rd_.loen_dato === dato ? rd_.loen_klub?.kr || 0 : 0;
   const vU0 = P.victoria?.d1 === dato ? P.victoria?.sendt?.under || 0 : 0, hbOver = P.husbuffer ? Math.max(0, P.husbuffer.saldo - P.husbuffer.maerke) : 0;
-  const fraBuf = vU0 && hbOver >= vU0 && iDag() <= (P.d1?.vis_fra || dato) ? vU0 : 0,   // efter Saxo-fristen kan Buffer ikke nå frem: så firmakontoen (revision 11/11)
-     vU = vU0 - fraBuf, B = (P.d1?.beloeb || 0) + vU, saxo = Math.min(P.d1?.beloeb || 0, Math.max(0, P.husleje_d1?.saldo || 0));
-  return {Y, vU, fraBuf, B, saxo, firma: Math.round(Math.max(0, B - saxo - Y))};
+  const fraBuf = vU0 && hbOver >= vU0 && iDag() < (dato || "") ? vU0 : 0,   // Buffer på Månedskassen kan flyttes samme dag til og med dagen før d. 1, ellers firmakontoen (revision 11/11, konti 2/12)
+     vU = vU0 - fraBuf, B = (P.d1?.beloeb || 0) + vU, hus = Math.min(P.d1?.beloeb || 0, Math.max(0, P.husleje_d1?.saldo || 0));
+  return {Y, vU, fraBuf, B, hus, firma: Math.round(Math.max(0, B - hus - Y))};
 }
 function privatMed(anm) {   // vis ændringen med det samme (Oscar 29/10); hentPrivat() henter de rigtige tal bagefter og sætter tilbage ved fejl
   if (anm.kommando === "humoer" || anm.kommando === "bliss-import") return;   // humør og Bliss-posteringer vises ikke i panelet
@@ -7396,11 +7399,11 @@ function privatMed(anm) {   // vis ændringen med det samme (Oscar 29/10); hentP
       if (f.pulje === "husbuffer") hbSæt(P, v); else { const x = f.pulje === "opsparing" ? P.opsparing : P.kontanter; if (x) x.saldo = v; }
     }
     const fa = P.maanedsskifte?.felter?.find(f => f.konto === "Faste omkostninger"), v = anm.konti["Faste omkostninger"];
-    if (fa && v != null && v < fa.kr) (P.overfoersler = P.overfoersler || []).unshift({id: `faste-${anm.maaned}-saxo`, kr: fa.kr - v, fra: "Saxo", til: "Lønkonto+", pulje: "husbuffer", ...(P.kontonr?.["Lønkonto+"] || {})});
+    if (fa && v != null && v < fa.kr) (P.overfoersler = P.overfoersler || []).unshift({id: `faste-${anm.maaned}`, kr: fa.kr - v, fra: "Månedskassen", til: "Faste omkostninger", pulje: "husbuffer", ...(P.kontonr?.["Faste omkostninger"] || {})});
     P.maanedsskifte = null;
   }
   else if (anm.kommando === "forstaaet") (P.forstaaet = P.forstaaet || {})[anm.id] = anm.uge;
-  else if (anm.kommando === "overfoert") {   // overførsel i hånden (Oscar 2/11): linjen væk, Saxo → Lønkonto+ (trin 1) trækkes fra puljen
+  else if (anm.kommando === "overfoert") {   // overførsel i hånden (Oscar 2/11): linjen væk, Månedskassen → Faste trækkes fra puljen
     const o = (P.overfoersler || []).find(q => q.id === anm.id);
     P.overfoersler = (P.overfoersler || []).filter(q => q.id !== anm.id);
     if (o?.pulje === "husbuffer" && P.husbuffer) hbSæt(P, Math.max(0, P.husbuffer.saldo - o.kr));
@@ -7488,7 +7491,7 @@ function manglerDel() {
   return boks;
 }
 const rdFold = (id, ekstra = {}) => ({class: "rd-f", id: "rd-" + id, open: ØK.åbne.has(id), ontoggle: e => e.target.open ? ØK.åbne.add(id) : ØK.åbne.delete(id), ...ekstra});   // foldene husker, om de er åbne, når siden tegnes om
-function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker med det der er galt, overblik, puljer i Saxo, detaljer
+function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker med det der er galt, overblik, puljer, detaljer
   if (ØK.guide) return visGuide(ØK.guide);
   if (ØK.P === undefined) hentPrivat();
   const sk = (D.mo || {}).skat, mo = D.mo || {}, ob = mo.overblik || {linjer: {}, bjaelker: [], puljer: []}, P = ØK.P || {};
@@ -7514,13 +7517,12 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
   const gør = [];   // bjælkerne øverst (Oscar 28/10): hvad der er galt, med én handling hver, rødt først
   const trin = (f, tekst, ekstra) => h("div", {class: "bj skat-gør " + f}, h("span", {class: "bj-t skat-tekst"}, tekst), ekstra || null);
   const knap = (tx, fn, primær) => h("button", {class: "btn lille" + (primær ? " primaer" : ""), type: "button", onclick: fn}, tx);
-  const skatBetal = v => { const P_ = v.fra_pulje || 0, B = (v.lonkonto || 0) + P_, A = v.firma ?? v.mangler;   // én handling (Oscar 10/11, skitse panel-for-ferien-og-oprydning); alarmen på telefonen kommer før fristerne
-    return [h("span", {}, h("b", {}, `Betal ${krKort(A + B)} kr. i skat for ${sk.aar} senest ${kortDato(v.frist)}`),
+  const skatBetal = v => { const P_ = v.fra_pulje || 0, B = v.lonkonto || 0, A = v.firma ?? v.mangler;   // P_ betales direkte fra Skat skyld (LÅST) (Oscar 2/12)   // én handling (Oscar 10/11, skitse panel-for-ferien-og-oprydning); alarmen på telefonen kommer før fristerne
+    return [h("span", {}, h("b", {}, `Betal ${krKort(A + B + P_)} kr. i skat for ${sk.aar} senest ${kortDato(v.frist)}`),
       h("details", {class: "ff-fold"}, h("summary", {}, "Sådan"), h("div", {class: "ff-ind"},
-        P_ ? h("div", {}, `1. Flyt ${krKort(P_)} kr. fra Skat-puljen i Saxo til Lønkonto+ senest ${DAGE[dag(v.saxo_frist).getDay()]} ${kortDato(v.saxo_frist)}`) : null,
-        h("div", {}, `${P_ ? "2. " : ""}Betal ${krKort(A)} kr. fra firmakontoen${B ? ` og ${krKort(B)} kr. fra Lønkonto+` : ""} til din skattekonto`),
+        h("div", {}, `Betal ${betalFra(A, P_, B)} til din skattekonto`),
         v.tilstand === "venter" && v.forventet ? h("div", {}, `Når ${v.kunde} har betalt (forventet ${kortDato(v.forventet)}). Du får en besked på telefonen.`) : null))),
-      v.tilstand === "afventer" ? null : knap("✓ Betalt", () => kør("skat-venter", ["--betalt", `--kr=${A + B}`, `--lonkonto=${B}`, `--saxo=${P_}`], {tekst: `Skat betalt: ${krKort(A + B)} kr.`, efter: ["mo"], med: () => { v.tilstand = "afventer"; }}))]; };   // [tekst, knap]
+      v.tilstand === "afventer" ? null : knap("✓ Betalt", () => kør("skat-venter", ["--betalt", `--kr=${A + B + P_}`, `--lonkonto=${B}`, `--pulje=${P_}`], {tekst: `Skat betalt: ${krKort(A + B + P_)} kr.`, efter: ["mo"], med: () => { v.tilstand = "afventer"; }}))]; };   // [tekst, knap]
   const input = (nøgle, ph, knapTx, gemFn) => h("span", {class: "skat-input"},
     h("input", {type: "number", inputmode: "numeric", placeholder: ph, value: SKT[nøgle], oninput: e => { SKT[nøgle] = e.target.value; }}),
     h("button", {class: "btn lille", type: "button", onclick: () => { if (SKT[nøgle] !== "") gemFn(String(Math.round(Number(SKT[nøgle])))); }}, knapTx));
@@ -7530,7 +7532,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
     : m.startsWith("moms-betalt:") ? () => kør("moms-betalt", [m.slice(12)], {tekst: "Moms betalt", efter: ["mo"]}) : null;
   if (gammeltÅr) gør.push(trin("y", [h("b", {}, `Skatteopsætningen gælder ${sk.aar}.`), " Følg opgaven Nyt skatteår, så skatten regnes for det nye år."]));
   const ovL = [], nrT = k => !k || !(k.reg || k.kontonr || k.iban) ? null : k.iban ? ["Til IBAN ", h("b", {}, k.iban)] : ["Til reg. ", h("b", {}, k.reg || "?"), " konto ", h("b", {}, k.kontonr || "?")];
-  // Flyt fra Buffer (Oscar 5/11): Skat-puljen og Buffer er samme Saxo-konto, så ét tryk er nok. Privat-data først, og kun ved OK registreres skatten. Nøglen afviser dobbelt flytning (revision 5/11)
+  // Flyt fra Buffer (Oscar 5/11): flyt beløbet fra Månedskassen til Skat skyld (LÅST) i banken; ét tryk registrerer begge puljer. Privat-data først, og kun ved OK registreres skatten. Nøglen afviser dobbelt flytning (revision 5/11)
   const fraBufferKnap = (x, nøgle, fn) => ((ØK.P || {}).husbuffer?.saldo || 0) >= x && x > 0 ? h("button", {class: "btn lille", type: "button", disabled: FLYT_LÅST.has(nøgle), onclick: async () => {
     if (FLYT_LÅST.has(nøgle)) return;
     FLYT_LÅST.add(nøgle); tegn();
@@ -7539,27 +7541,27 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
       if (sv && (sv.status === "OK" || /allerede flyttet/.test(sv.fejl || ""))) await fn(`Skat-puljen +${krKort(x)} kr. fra Buffer`);
     } finally { FLYT_LÅST.delete(nøgle); tegn(); }
   }}, "Flyt fra Buffer") : null;
-  const P0kontoSaxo = () => (ØK.P || {}).kontonr?.Saxo;
+  const betalFra = (A, P_, B) => [A ? `${krKort(A)} kr. fra firmakontoen` : null, P_ ? `${krKort(P_)} kr. fra Skat skyld (LÅST)` : null, B ? `${krKort(B)} kr. fra Lønkonto+` : null].filter(Boolean).join(" og ") || "0 kr.";
   const lukBj = (id, tal, tx) => knap(tx, () => kør("advarsel-luk", [id, String(tal)], {tekst: `${tx}`, efter: ["mo"], med: () => { if (id === "dage90" && mo.raad) mo.raad.advarsel90 = null; else ob.bjaelker = ob.bjaelker.filter(x => x.id !== id); }}));
   ob.bjaelker.forEach(b => gør.push(trin(b.f, [h("b", {}, b.tekst), b.ekstra ? " " + b.ekstra : "", ...(b.kunder || []).map(k => h("div", {class: "rd-l", style: "padding:2px 0"}, h("span", {}, k.navn), h("b", {}, `${krKort(k.kr)} kr. · ${kortDato(k.dato)}`)))],
     b.luk ? lukBj(b.id, b.tal, "✓ Ordnet") : b.knap && mål(b.mål) ? knap(b.knap, mål(b.mål), b.mål.startsWith("guide:")) : null)));
   if (mo.raad?.advarsel90) gør.push(trin("rd", [h("b", {}, "Du kan ikke betale dine regninger om 3 måneder"), " med de jobs, du har inde."], lukBj("dage90", mo.raad.advarsel90.tal, "Luk")));
-  if (sk.reserve != null && sk.saldo == null) gør.push(trin("y", [h("b", {}, "Skriv saldoen på Skat-puljen i Saxo.")], knap("Hurtig guide →", mål("guide:saxo"), true)));
+  if (sk.reserve != null && sk.saldo == null) gør.push(trin("y", [h("b", {}, "Skriv saldoen på Skat skyld (LÅST).")], knap("Hurtig guide →", mål("guide:puljer"), true)));
   else if (skStop) { const fj = sk.register.fejl || [];
     if (fj.length) gør.push(trin("rd", [h("b", {}, "Skatten går ikke op."), ` ${fj.join(". ")}. Overfør ikke noget, før det er fundet.`]));
     if (skAfst.length) gør.push(trin("rd", [h("b", {}, "Ikke afstemt: "), skAfst.map(a => `${a.kilde}: ${a.tekst}${a.kr != null ? ` (${krKort(a.kr)} kr.)` : ""}`).join(". ") + ".", " Overfør ikke noget til skat, før det passer."])); }
   else if (skatNu(sk) && !skV?.betalt) { const x = skatNu(sk);   // kun skat af penge, der er kommet (Oscar 2/11)
-    gør.push(trin("rd", [h("b", {}, `Overfør ${krKort(x)} kr. til Skat-puljen i Saxo.`)],
+    gør.push(trin("rd", [h("b", {}, `Overfør ${krKort(x)} kr. til Skat skyld (LÅST).`)],
       knap("✓ Overført", () => kør("pulje", ["flyt", "Skat", String(x)], {tekst: `Skat-puljen +${krKort(x)} kr.`, efter: ["mo"], med: () => puljeMed("Skat", x)})))); }
-  // skatten venter på en kunde (Oscar 5/11, skitse panel-skat-venter): løn, frist og beløb står, ingen overførsel før kunden har betalt. Pengene går direkte til Skattekontoen: Saxo kan ikke nå det
+  // skatten venter på en kunde (Oscar 5/11, skitse panel-skat-venter): løn, frist og beløb står, ingen overførsel før kunden har betalt. Pengene går direkte til Skattekontoen
   if (sk.venter?.tilstand === "aendret") gør.push(trin("rd", [h("b", {}, `Jobbet hos ${sk.venter.kunde} er ændret.`), " Skatten venter ikke længere."], knap("✓ Set", () => kør("skat-venter", ["--slut"], {tekst: "Skatten venter ikke længere", efter: ["mo"], med: () => { sk.venter = null; }}))));
-  if (skV && skV.tilstand !== "afventer") { const T = skV.tilstand, flyt_ = skStop ? " Tallet kan flytte sig lidt." : "", X = skV.mangler, Xk = krKort(X), F = kortDato(skV.frist), P_ = skV.fra_pulje || 0, B = (skV.lonkonto || 0) + P_, A = skV.firma ?? X, nok = (mo.raad?.frit ?? 0) >= A;
-    const fraHvor = (B ? `${krKort(A)} kr. fra firmakontoen og ${krKort(B)} kr. fra Lønkonto+` : `${krKort(A)} kr. fra firmakontoen`), saxoT = P_ ? ` Flyt først ${krKort(P_)} kr. fra Skat-puljen i Saxo til Lønkonto+ senest ${kortDato(skV.saxo_frist)}.` : "";
-    const betalt = knap("✓ Betalt", () => kør("skat-venter", ["--betalt", `--kr=${A + B}`, `--lonkonto=${B}`, `--saxo=${P_}`], {tekst: `Skat betalt: ${krKort(A + B)} kr.`, efter: ["mo"], med: () => { skV.tilstand = "afventer"; }}));
-    if (T === "forfalden") gør.push(trin("rd", [h("b", {}, `${skV.kunde} mangler ${krKort(skV.kr)} kr.`), ` (forfald ${kortDato(skV.forventet)}). ${krKort(A + B)} kr. skal betales til Skat senest ${F}. Ring til dem nu.` + saxoT + flyt_], betalt));
+  if (skV && skV.tilstand !== "afventer") { const T = skV.tilstand, flyt_ = skStop ? " Tallet kan flytte sig lidt." : "", X = skV.mangler, Xk = krKort(X), F = kortDato(skV.frist), P_ = skV.fra_pulje || 0, B = skV.lonkonto || 0, A = skV.firma ?? X, nok = (mo.raad?.frit ?? 0) >= A;
+    const fraHvor = betalFra(A, P_, B), AB = A + B + P_;   // Skat skyld (LÅST) betaler direkte til Skattekontoen (Oscar 2/12)
+    const betalt = knap("✓ Betalt", () => kør("skat-venter", ["--betalt", `--kr=${AB}`, `--lonkonto=${B}`, `--pulje=${P_}`], {tekst: `Skat betalt: ${krKort(AB)} kr.`, efter: ["mo"], med: () => { skV.tilstand = "afventer"; }}));
+    if (T === "forfalden") gør.push(trin("rd", [h("b", {}, `${skV.kunde} mangler ${krKort(skV.kr)} kr.`), ` (forfald ${kortDato(skV.forventet)}). ${krKort(AB)} kr. skal betales til Skat senest ${F}. Ring til dem nu.` + flyt_], betalt));
     if (T === "sidste") gør.push(trin("rd", nok ? [h("b", {}, `Betal ${fraHvor} til Skattekontoen senest ${F},`), ` også selv om ${skV.kunde} ikke har betalt.` + flyt_] : [h("b", {}, `${skV.kunde} mangler ${krKort(skV.kr)} kr.`), ` Firmakontoen kan ikke betale ${krKort(A)} kr. til Skat senest ${F} uden dem. Ring til dem nu.` + flyt_], betalt));
-    if (T === "efter") gør.push(trin("rd", [h("b", {}, `Restskatten er ikke betalt: ${krKort(A + B)} kr.`), ` Fristen var ${F}.` + flyt_], betalt));
-    if (T === "betalt") gør.push(trin("rd", [h("b", {}, `${skV.kunde} har betalt ${krKort(skV.kr)} kr.`), iDag() > skV.frist ? ` Fristen var ${F}. Betal ${fraHvor} til Skattekontoen nu.` + flyt_ : ` Betal ${fraHvor} til Skattekontoen senest ${F}.` + saxoT + flyt_], betalt));
+    if (T === "efter") gør.push(trin("rd", [h("b", {}, `Restskatten er ikke betalt: ${krKort(AB)} kr.`), ` Fristen var ${F}.` + flyt_], betalt));
+    if (T === "betalt") gør.push(trin("rd", [h("b", {}, `${skV.kunde} har betalt ${krKort(skV.kr)} kr.`), iDag() > skV.frist ? ` Fristen var ${F}. Betal ${fraHvor} til Skattekontoen nu.` + flyt_ : ` Betal ${fraHvor} til Skattekontoen senest ${F}.` + flyt_], betalt));
   }
   // Victorias del (Oscar 11/11): SMS'en er kun et overblik til hende omkring sidste bankdag i måneden. Resten tages mundtligt
   { const V_ = P.victoria;
@@ -7567,13 +7569,13 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
       h("button", {class: "btn lille", type: "button", onclick: e => { navigator.clipboard?.writeText(V_.sms); e.target.textContent = "Kopieret"; }}, "Kopiér SMS"))); }
   // lønbjælken (skitse panel-gem-x): kun 2 bankdage før d. 1, og kun hvor pengene skal tages fra. Mangler der penge, vises det med det samme
   { const rd_ = mo.raad, lk = rd_?.loen_klub, F_ = d1Fordeling(P, mo), fraBuf = F_.fraBuf, vU = F_.vU;   // Victoria under budgettet: Buffer først (Oscar 11/11, variant A)
-    if (fraBuf && iDag() < P.d1.dato) gør.push(trin("y", [h("b", {}, `Overfør ${krKort(fraBuf)} kr. fra Saxo til Lønkonto+ senest ${kortDato(P.d1.vis_fra || P.d1.dato)} kl. 13 og videre til Faste omkostninger.`), ` ${P.victoria.navn} har sendt ${krKort(fraBuf)} kr. mindre, og det tages fra Buffer.`],
+    if (fraBuf && iDag() < P.d1.dato) gør.push(trin("y", [h("b", {}, `Overfør ${krKort(fraBuf)} kr. fra Månedskassen til Faste omkostninger inden ${kortDato(P.d1.dato)}.`), ` ${P.victoria.navn} har sendt ${krKort(fraBuf)} kr. mindre, og det tages fra Buffer.`],
       knap("✓ Overført", () => privatSend({kommando: "victoria-buffer", d1: P.d1.dato, beloeb: fraBuf}, `Buffer −${krKort(fraBuf)} kr.`))));
     const B = P.d1?.beloeb == null ? P.d1?.beloeb : P.d1.beloeb + vU;   // Victoria under budgettet: Oscar mangler forskellen til d. 1 (revision 11/11)
-    if (rd_?.loen_dato && lk && B) { const A = rd_.loen_d1 ?? rd_.loen_naeste ?? 0, Y = lk.kr, M = B - F_.saxo - A - Y, D1 = kortDato(rd_.loen_dato), af100 = x => Math.ceil(x / 100) * 100;
+    if (rd_?.loen_dato && lk && B) { const A = rd_.loen_d1 ?? rd_.loen_naeste ?? 0, Y = lk.kr, M = B - F_.hus - A - Y, D1 = kortDato(rd_.loen_dato), af100 = x => Math.ceil(x / 100) * 100;
       const forf = (lk.forfaldne || []).map(q => q.navn).join(" og "), vT = vU ? ` ${krKort(vU)} kr. mere, fordi ${P.victoria.navn} har sendt mindre.` : "";
       // klubjobs er firmapenge (Oscar 12/11, skitse panel-b-som-firma): de lander i Husleje d. 1, ingen særskilt løn fra klubjobs. Regnestykket er det samme
-      const hl = F_.saxo + Y, hlT = !Y ? `${krKort(F_.saxo)} kr. ligger klar i Husleje d. 1.` : F_.saxo ? `${krKort(F_.saxo)} kr. ligger klar i Husleje d. 1, og ${krKort(Y)} kr. kommer dertil.` : `${krKort(Y)} kr. kommer til Husleje d. 1.`;
+      const hl = F_.hus + Y, hlT = !Y ? `${krKort(F_.hus)} kr. ligger klar i Husleje d. 1.` : F_.hus ? `${krKort(F_.hus)} kr. ligger klar i Husleje d. 1, og ${krKort(Y)} kr. kommer dertil.` : `${krKort(Y)} kr. kommer til Husleje d. 1.`;
       if (M > 0) gør.push(trin("rd", [h("b", {}, `Der mangler ${krKort(af100(M))} kr. til regningerne d. ${D1}.`), ` Firmakontoen kan give ${krKort(A)} kr.` + (hl ? ` ${hlT}` : "") + (forf ? ` ${forf} er forfalden og tæller ikke med.` : "") + vT]));
       else if (iDag() >= (P.d1.vis_fra || rd_.loen_vis_fra || rd_.loen_dato)) gør.push(trin("g", [h("b", {}, `Til d. ${D1}:`), ` Tag ${krKort(F_.firma)} kr. fra firmakontoen.` + (hl ? ` ${hlT}` : "") + ` Så er regningerne på ${krKort(B)} kr. dækket.` + vT])); } }
   // 2 dage før en faktura forfalder (Oscar 2/11): gul, så skatten er klar, når pengene kommer
@@ -7582,12 +7584,12 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
   let loftRest = sk.loft ?? Infinity;   // ét loft på alle beskeder: der bedes aldrig om mere, end der mangler (register, revision 5/11)
   (skV || skStop ? [] : D.jobstatus?.jobs || []).filter(j => (j.skylder || []).length && j.status !== "aflyst").forEach(j => { const q = (D.betalinger || []).find(y => y.job_noegle === j.job_noegle), s = Math.min((j.skylder || []).reduce((t, x) => t + x.kr, 0), loftRest); loftRest -= s;
     const sendt = tx => kør("betaling-fordelt", [`--job=${q?.navn}`, `--dato=${q?.dato}`, `--skat=${s}`, "--ret", ...(j.fordelt?.brugt ? [`--brugt=${j.fordelt.brugt}`] : [])], {tekst: typeof tx === "string" ? tx : `Skat-puljen +${krKort(s)} kr.`, efter: ["betalinger", "jobstatus", "mo"], med: () => { j.status = "faerdig"; j.skylder = []; puljeMed("Skat", s); }});
-    if (q && s) gør.push(trin("rd", [h("b", {}, `${j.navn} ${kortDato(j.dato)}: overfør ${krKort(s)} kr. til Skat fra firmakontoen eller Lønkonto+.`), nrT(P0kontoSaxo()) ? h("div", {class: "ov-n"}, nrT(P0kontoSaxo())) : null],
+    if (q && s) gør.push(trin("rd", [h("b", {}, `${j.navn} ${kortDato(j.dato)}: overfør ${krKort(s)} kr. til Skat skyld (LÅST) fra firmakontoen eller Lønkonto+.`)],
       [fraBufferKnap(s, `skat:${j.job_noegle}`, sendt), knap("✓ Overført", () => sendt())])); });
   // penge ind: egen skat + det, kontoen kan bære, til job i farezonen (Oscar 5/11). Råd = saldo − moms og regninger 30 dage − løn næste d. 1
   let zRest = sk.forud?.mangler || 0, råd = (ob.linjer?.erhverv?.kr || 0) - (ob.linjer?.erhverv?.behov || 0) - ((ØK.P || {}).basis?.netto || 0);
   (skV || skStop ? [] : sk.snart || []).forEach(u0 => { const u = {...u0, skat: Math.min(u0.skat, loftRest)}; if (!u.skat) return; loftRest -= u.skat; const z = Math.max(0, Math.min(zRest, råd - u.skat, loftRest)); zRest -= z; loftRest -= z; råd -= u.skat + z;
-    gør.push(trin("g", [h("b", {}, `Du har fået ${krKort(u.kr)} kr. fra ${u.kunde}.`), ` Overfør ${krKort(u.skat + z)} kr. til Skat${z ? `: ${krKort(u.skat)} kr. for jobbet og ${krKort(z)} kr. til job, der kommer sent` : ""}.`, nrT(P0kontoSaxo()) ? h("div", {class: "ov-n"}, nrT(P0kontoSaxo())) : null],
+    gør.push(trin("g", [h("b", {}, `Du har fået ${krKort(u.kr)} kr. fra ${u.kunde}.`), ` Overfør ${krKort(u.skat + z)} kr. til Skat skyld (LÅST)${z ? `: ${krKort(u.skat)} kr. for jobbet og ${krKort(z)} kr. til job, der kommer sent` : ""}.`],
     u.nr != null ? (() => { const sendt = tx => kør("skat-snart-overfoert", [`--nr=${u.nr}`, `--kr=${u.skat}`, ...(z ? [`--forud=${z}`] : [])], {tekst: typeof tx === "string" ? tx : `Skat-puljen +${krKort(u.skat + z)} kr.`, efter: ["mo", "jobstatus"],
       med: () => { puljeMed("Skat", u.skat + z); sk.snart = sk.snart.filter(y => y !== u0); (sk.snart_overfoert = sk.snart_overfoert || {})[u.nr] = {kr: u.skat}; }}); return [fraBufferKnap(u.skat + z, `skat:faktura:${u.nr}`, sendt), knap("✓ Overført", () => sendt())]; })() : null)); });
   const P0 = ØK.P || {}, HB0 = P0.husbuffer;
@@ -7596,32 +7598,32 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
   // (kun fra privat-data) og sit eget ✓. Faste overførsler (byen hver mandag osv.) er ikke med
   const ovR = (id, tekst, nr, fn, rød, ekstra) => h("div", {class: "ov-r", "data-ov": id}, h("div", {class: "ov-t"}, h("b", {class: rød ? "rd-t" : ""}, tekst), ekstra || "", nr ? h("div", {class: "ov-n"}, nr) : null),
     knap("✓ Overført", fn, !ovL.length));
-  const saxoL = [];
-  // Saxo til Lønkonto+ før d. 1 (Oscar 1/11, fabz_saxo): opgaven vises 3 bankdage før, frist kl. 13 på næstsidste bankdag. Beløbet kommer fra privat-data
-  (D.opgaver || []).filter(o => o.saxo_d1 && o.status !== "Færdig" && iDag() >= (o.ikke_foer || "")).forEach(o => {
-    const mk = HB0 && P0.d1?.dato === o.saxo_d1 ? HB0.maerke : null, x = mk != null ? Math.min(mk, Math.max(0, HB0.saldo)) : null, fr = dag(o.deadline);   // aldrig mere end der står (revision 1/11)
+  const husL = [];
+  // Husleje d. 1 fra Månedskassen til Faste omkostninger før d. 1 (Oscar 1/11, konti 2/12, fabz_bankdage): opgaven vises 3 bankdage før, frist sidste bankdag. Beløbet kommer fra privat-data
+  (D.opgaver || []).filter(o => o.husleje_d1 && o.status !== "Færdig" && iDag() >= (o.ikke_foer || "")).forEach(o => {
+    const mk = HB0 && P0.d1?.dato === o.husleje_d1 ? HB0.maerke : null, x = mk != null ? Math.min(mk, Math.max(0, HB0.saldo)) : null, fr = dag(o.deadline);   // aldrig mere end der står (revision 1/11)
     if (x === 0) return;   // tom pulje: lønnen kommer fra firmaet (listen til d. 1, Oscar 3/11)
-    saxoL.push(ovR("saxo-" + o.saxo_d1, `Overfør ${x != null ? krKort(x) + " kr. " : ""}fra Saxo til Lønkonto+ senest ${DAGE[fr.getDay()]} ${kortDato(o.deadline)} kl. 13`, nrT(P0.kontonr?.["Lønkonto+"]), () => {
+    husL.push(ovR("hus-" + o.husleje_d1, `Overfør ${x != null ? krKort(x) + " kr. " : ""}fra Månedskassen til Faste omkostninger senest ${DAGE[fr.getDay()]} ${kortDato(o.deadline)}`, nrT(P0.kontonr?.["Faste omkostninger"]), () => {
         if (x && P0.inbox) privatFlyt(-x, iDag(), "Husleje d. 1 + Buffer", "husbuffer");   // puljen opdateres
-        kør("faerdig", [String(o.id)], {tekst: `#${o.id} Overført fra Saxo`, efter: ["opgaver"], med: () => { o.status = "Færdig"; }}); }, iDag() >= o.deadline));
+        kør("faerdig", [String(o.id)], {tekst: `#${o.id} Husleje d. 1 overført`, efter: ["opgaver"], med: () => { o.status = "Færdig"; }}); }, iDag() >= o.deadline));
   });
   const ovP = P0.inbox ? P0.overfoersler || [] : [], d1L = ovP.filter(o => o.d1), tilN = o => o.til.replace(" (byen)", "");
   ovP.filter(o => !o.d1).forEach(o => ovL.push(ovR(o.id, `Overfør ${krKort(o.kr)} kr. fra ${o.fra} til ${tilN(o)}${o.frist ? " senest " + kortDato(o.frist) : ""}`, nrT(o),
     () => privatSend({kommando: "overfoert", id: o.id}, `Overført ${krKort(o.kr)} kr. til ${tilN(o)}`), o.frist && iDag() >= o.frist)));
-  // listen til d. 1 (Oscar 3/11, skitse panel-d1-liste): fra 2 bankdage før, i den rækkefølge det skal gøres; Saxo-linjen hører til gruppe 1
-  const F1 = d1Fordeling(P0, D.mo || {}), d1Kr = o => /-loen$/.test(o.id) && F1.B ? F1.firma : /-saxo$/.test(o.id) ? Math.min(F1.saxo + F1.Y, F1.B) : o.kr;   // aldrig mere end regningerne (revision 11/11)   // samme tal som lønbjælken: klubjobs og Victoria (revision 11/11)
-  const d1Tekst = o => /-saxo$/.test(o.id) && F1.Y ? `fra Saxo og klubjobs ${krKort(F1.Y)}` : /-loen$/.test(o.id) ? (F1.vU ? `${krKort(F1.vU)} kr. mere, fordi ${P0.victoria.navn} har sendt mindre` : null) : o.tekst;   // firmakontoens del hedder ikke løn (Oscar 13/11: "løn" er hele beløbet)
+  // listen til d. 1 (Oscar 3/11, skitse panel-d1-liste): fra 2 bankdage før, i den rækkefølge det skal gøres; Husleje d. 1 hører til gruppe 1
+  const F1 = d1Fordeling(P0, D.mo || {}), d1Kr = o => /-loen$/.test(o.id) && F1.B ? F1.firma : /-lk$/.test(o.id) ? Math.min(F1.Y, Math.max(0, F1.B - F1.hus)) : o.kr;   // aldrig mere end regningerne (revision 11/11)   // samme tal som lønbjælken: klubjobs og Victoria (revision 11/11)
+  const d1Tekst = o => /-lk$/.test(o.id) ? "klubjobs" : /-loen$/.test(o.id) ? (F1.vU ? `${krKort(F1.vU)} kr. mere, fordi ${P0.victoria.navn} har sendt mindre` : null) : o.tekst;   // firmakontoens del hedder ikke løn (Oscar 13/11: "løn" er hele beløbet)
   const d1R = o => ovR(o.id, o.gruppe === 1 ? `Overfør ${krKort(d1Kr(o))} kr. fra ${o.fra} til ${tilN(o)}` : `Overfør ${krKort(o.kr)} kr. til ${tilN(o)}`, nrT(o),
     () => privatSend({kommando: "overfoert", id: o.id}, `Overført ${krKort(d1Kr(o))} kr. til ${tilN(o)}`), false, d1Tekst(o) ? ` (${d1Tekst(o)})` : "");
   const klubD1 = [];   // klubjobs' fordeling, der ikke er flyttet endnu (fyldes længere nede, hvor fordelingen regnes): står i Overførsler med det samme, ikke på kortet til d. 1
   const lavD1 = () => {
     // de faste d. 1-overførsler først fra 2 bankdage før d. 1 (Oscar 3/11). Penge, der er kommet, venter ikke (Oscar 5/11)
     const tid = P0.d1 && iDag() >= (P0.d1.vis_fra || P0.d1.dato);
-    const g1 = d1L.filter(o => o.gruppe === 1 && d1Kr(o) > 0), har = d1L.length || (tid && saxoL.length);   // løn 0, når Saxo og klubjobs dækker
-    if (!har) { ovL.unshift(...saxoL); return null; }
+    const g1 = d1L.filter(o => o.gruppe === 1 && d1Kr(o) > 0), har = d1L.length || (tid && husL.length);   // løn 0, når Husleje d. 1 og klubjobs dækker
+    if (!har) { ovL.unshift(...husL); return null; }
     return h("div", {class: "kort2 ov-k d1-k", style: "margin-top:12px"},
       h("div", {class: "d1-h"}, `Til ${kortDato(d1L[0]?.d1 || P0.d1.dato)}`),
-      saxoL.length || g1.length ? [h("div", {class: "d1-g"}, "1. Fra firmaet"), saxoL, g1.map(d1R)] : null,
+      husL.length || g1.length ? [h("div", {class: "d1-g"}, "1. Til Faste omkostninger"), husL, g1.map(d1R)] : null,
       d1L.some(o => o.gruppe === 2) ? [h("div", {class: "d1-g"}, "2. Fra Faste omkostninger"), d1L.filter(o => o.gruppe === 2).map(d1R)] : null);
   };
   // job uden pris (Oscar 1/11, skitse panel-advarsel): én bjælke pr. job, der åbner jobbet, så beløbet kan skrives der
@@ -7635,12 +7637,12 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
   if (STa?.advarsel && !forstået("stroem-1721")) gør.push(trin("y", [h("b", {}, "I bruger meget strøm kl. 17-21."), ` ${STa.advarsel.andel} % af ugens strøm lå der, hvor den er dyrest.`
     + (STa.advarsel.spar_md ? ` Vask og opvask efter kl. 21 sparer ca. ${krKort(STa.advarsel.spar_md)} kr. om måneden.` : "")],
     knap("Forstået", () => privatSend({kommando: "forstaaet", id: "stroem-1721", uge: ugeNu}, "Strøm-advarslen er væk resten af ugen"))));
-  if (STa?.kvartal?.mangler) ovL.push(ovR("stroem-" + STa.kvartal.regning, `Overfør ${krKort(STa.kvartal.mangler)} kr. fra Saxo via Lønkonto+ til Faste omkostninger`,
-    nrT(P0.kontonr?.["Faste omkostninger"]), () => { const el = (P0.delpuljer?.linjer || []).find(x => x.regninger); if (el) privatSend({kommando: "fra-buffer", navn: el.navn, kr: STa.kvartal.mangler}, `El +${krKort(STa.kvartal.mangler)} kr. fra Saxo`); }, false, " (Strøm)"));
-  // en kuvert i minus står i Overførsler, ikke som rød bjælke (Oscar 2/11). Saxo udbetaler kun til Lønkonto+
+  if (STa?.kvartal?.mangler) ovL.push(ovR("stroem-" + STa.kvartal.regning, `Overfør ${krKort(STa.kvartal.mangler)} kr. fra Månedskassen til Faste omkostninger`,
+    nrT(P0.kontonr?.["Faste omkostninger"]), () => { const el = (P0.delpuljer?.linjer || []).find(x => x.regninger); if (el) privatSend({kommando: "fra-buffer", navn: el.navn, kr: STa.kvartal.mangler}, `El +${krKort(STa.kvartal.mangler)} kr. fra Buffer`); }, false, " (Strøm)"));
+  // en kuvert i minus står i Overførsler, ikke som rød bjælke (Oscar 2/11). Pengene tages fra Buffer på Månedskassen (Oscar 2/12)
   (P0.inbox ? P0.delpuljer?.linjer || [] : []).filter(x => x.saldo < 0 && x.maal == null).forEach(x => { const til = x.konto || P0.delpuljer.konto || "Kort opsparing";
-    ovL.push(ovR("kuvert-" + x.navn, `Overfør ${krKort(-x.saldo)} kr. fra Saxo via Lønkonto+ til ${til.replace(" (byen)", "")}`, nrT(P0.kontonr?.[til]),
-      () => privatSend({kommando: "fra-buffer", navn: x.navn, kr: -x.saldo}, `${x.navn.replace(/ danmark$/i, "")} +${krKort(-x.saldo)} kr. fra Saxo`), false, ` (${x.navn.replace(/ danmark$/i, "")})`)); });
+    ovL.push(ovR("kuvert-" + x.navn, `Overfør ${krKort(-x.saldo)} kr. fra Månedskassen til ${til.replace(" (byen)", "")}`, nrT(P0.kontonr?.[til]),
+      () => privatSend({kommando: "fra-buffer", navn: x.navn, kr: -x.saldo}, `${x.navn.replace(/ danmark$/i, "")} +${krKort(-x.saldo)} kr. fra Buffer`), false, ` (${x.navn.replace(/ danmark$/i, "")})`)); });
   // kontante jobs (Oscar 30/10): efter jobbet "Godkend: X kr. ligger i kontantkisten" -> betalingen godkendes i fabz-data, og kisten i privat-data får beløbet
   (D.betalinger || []).filter(r => r.maade === "kontant" && !["faerdig", "aflyst"].includes(r.status) && r.dato < iDag() && r.dato >= KISTE_FRA).forEach(r => {
     const st = (ØK.kiste[r.job_noegle] = ØK.kiste[r.job_noegle] || {beloeb: r.beloeb ?? ""});
@@ -7767,15 +7769,15 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
         bFelt ? l(`B-indkomst (felt ${bFelt.felt})`, `forventet ${krKort(bForv)} · felt ${krKort(bFelt.vaerdi)}`, bRet ? "ret" : "passer") : null,
         L ? l(`Løn (felt ${L.felt || 201}), skatten er trukket`, L.forventet_aar == null ? "mangler" : `forventet ${krKort(L.forventet_aar)} · felt ${L.forskud == null ? "?" : krKort(L.forskud)}`, L.dato ? "eIndkomst " + kortDato(L.dato) : "")
           : h("div", {class: "l muted"}, "Løn: kommer fra privat-data"),
-        l("Skat-puljen i Saxo", `${S.kr == null ? "?" : krKort(S.kr)} af ${krKort(S.maal)}`)), ikkeKoblet),
+        l("Skat skyld (LÅST)", `${S.kr == null ? "?" : krKort(S.kr)} af ${krKort(S.maal)}`)), ikkeKoblet),
     P.husleje_d1 && P.d1_plan ? obLinje("loenkonto", P.husleje_d1.saldo >= P.husleje_d1.maal ? "g" : "y", h("span", {}, `D. ${kortDato(P.d1.dato)} flyttes automatisk`, priv()),
-      `${krKort(P.husleje_d1.saldo)} af ${krKort(P.husleje_d1.maal)}`, kilde("Saxo", P.husleje_d1.dato),
-      h("div", {class: "liste"}, P.d1_plan.map(x => l(x.konto, krKort(x.kr))), l("Lønkonto+ bagefter", "0"), l("Pengene kommer fra Saxo: Husleje d. 1", `${krKort(P.husleje_d1.saldo)} af ${krKort(P.husleje_d1.maal)}`)))
+      `${krKort(P.husleje_d1.saldo)} af ${krKort(P.husleje_d1.maal)}`, kilde("Månedskassen", P.husleje_d1.dato),
+      h("div", {class: "liste"}, P.d1_plan.map(x => l(x.konto, krKort(x.kr))), l("Lønkonto+ bagefter", "0"), l("Pengene kommer fra Månedskassen: Husleje d. 1", `${krKort(P.husleje_d1.saldo)} af ${krKort(P.husleje_d1.maal)}`)))
     : obLinje("loenkonto", P.d1 ? "g" : "y", h("span", {}, "Lønkonto+", priv()), P.d1 ? krKort(P.d1.beloeb + tilSkat) : "?", kilde(P.d1 ? "privat-data" : null, P.opdateret),
       P.d1 ? h("div", {}, `Skal stå der d. ${kortDato(P.d1.dato)}.`, (P.d1.advarsler || []).map(a => h("div", {class: "muted lille"}, a))) : ikkeKoblet || h("div", {class: "muted"}, "Henter …")),
-    obLinje("opsparing", P.opsparing ? (P.opsparing.saldo >= P.opsparing.maal ? "g" : "y") : "y", h("span", {}, "Opsparing", priv()), P.opsparing ? `${krKort(P.opsparing.saldo)} af ${krKort(P.opsparing.maal)}` : "?", kilde(P.opsparing ? "Saxo" : null, P.opsparing?.dato),
+    obLinje("opsparing", P.opsparing ? (P.opsparing.saldo >= P.opsparing.maal ? "g" : "y") : "y", h("span", {}, "Opsparing", priv()), P.opsparing ? `${krKort(P.opsparing.saldo)} af ${krKort(P.opsparing.maal)}` : "?", kilde(P.opsparing ? "Panel opsparinger" : null, P.opsparing?.dato),
       P.opsparing ? h("div", {}, P.opsparing.navn || "Opsparing") : ikkeKoblet || h("div", {class: "muted"}, "Henter …")));
-  // Puljer i Saxo (Oscar 28/10, grupperet 29/10 skitse A): Skyld (Skat), Fabz (egne puljer), Privat (Buffer, Opsparing via privat-data/inbox). Bjælke + Sæt ind / Træk fra
+  // Puljer pr. konto i Danske Bank (Oscar 28/10, grupperet 29/10 skitse A, konti 2/12): Skat skyld (LÅST), Månedskassen (Husleje d. 1 + Buffer), Panel opsparinger (Fabz-puljer, Opsparing, egne). Bjælke + Sæt ind / Træk fra
   const flytForm = navn => {
     const st = ØK.flyt[navn];
     if (!st) return h("div", {class: "pk"}, knap("+ Sæt ind", () => { ØK.flyt = {[navn]: {fortegn: 1, dato: iDag()}}; tegn(); }), knap("− Træk fra", () => { ØK.flyt = {[navn]: {fortegn: -1, dato: iDag()}}; tegn(); }));
@@ -7797,7 +7799,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
   // Husleje d. 1 + Buffer som én pulje (Oscar 1/11, skitse panel-maanedsskifte): mærke ved næste d. 1, kun det over mærket kan dække røde måneder. Mål: 3 måneders d. 1
   const hbPulje = HB => { const pm = Math.min(100, 100 * HB.maerke / HB.maal);
     return h("div", {class: "pulje"},
-      h("div", {class: "r1"}, h("b", {}, "Husleje d. 1 + Buffer"), priv(), kilde("Saxo", HB.dato), h("div", {class: "spacer"}), h("b", {}, krKort(HB.saldo)), h("span", {class: "muted"}, ` af ${krKort(HB.maal)} kr.`)),
+      h("div", {class: "r1"}, h("b", {}, "Husleje d. 1 + Buffer"), priv(), kilde("Månedskassen", HB.dato), h("div", {class: "spacer"}), h("b", {}, krKort(HB.saldo)), h("span", {class: "muted"}, ` af ${krKort(HB.maal)} kr.`)),
       h("div", {class: "hb-w"}, h("div", {class: "pbar"}, h("i", {style: `width:${Math.min(100, Math.max(1, 100 * HB.saldo / HB.maal))}%;background:#7c3aed`}), h("s", {style: `left:${pm}%`})),
         h("span", {class: "hb-mk", style: `left:${Math.min(80, Math.max(20, pm))}%`}, `Næste d. 1: ${krKort(HB.maerke)}`)),
       P.inbox ? flytForm("Husleje d. 1 + Buffer") : null); };
@@ -7812,22 +7814,21 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
     MS.byen ? h("div", {class: "ms-i"}, `Til sjov og spas på Revolut i ${MDL[Number(MS.maaned.slice(5, 7)) - 1]}: `, h("b", {}, `${krKort(MS.byen)} kr.`)) : null) : null;
   const fabzSlet = navn => () => kør("pulje", ["slet", navn], {tekst: `Pulje ${navn} fjernet`, efter: ["mo"]});
   const privSlet = navn => () => { privatSend({kommando: "pulje-slet", navn}, `Pulje ${navn} fjernet`); };
-  const sxKuv = (P.delpuljer?.linjer || []).filter(x => x.konto === "Saxo");   // kuverter der spares op i Saxo (sygeforsikringen, Oscar 2/11): med i Saxo i alt
+  const sxKuv = (P.delpuljer?.linjer || []).filter(x => x.konto === "Panel opsparinger");   // kuverter på Panel opsparinger (Varme, Oscar 2/12): med i alt
   const egne = P.puljer || [], iAlt = (sk.saldo || 0) + ob.puljer.reduce((s, p) => s + p.saldo, 0) + (P.husleje_d1?.saldo || 0) + (P.buffer?.saldo || 0) + (P.opsparing?.saldo || 0) + egne.reduce((s, p) => s + (p.saldo || 0), 0) + sxKuv.reduce((s, x) => s + x.saldo, 0);
   const fabzPulje = p => pulje(p.navn, p.saldo, p.maal, p.kategori === "skyld" ? "var(--fejl)" : "#d97706", p.kategori === "skyld" ? mk("s", "skyld") : mk("f", "Fabz"), true, fabzSlet(p.navn));
   const mk = (kl, t) => h("span", {class: "sx-mk " + kl}, t), gruppe = (navn, ...ind) => ind.flat().some(Boolean) ? [h("div", {class: "sx-g"}, navn), ind] : null;
   const puljer = h("div", {},
-    h("div", {class: "overskrift", style: "margin-top:16px"}, `Saxo · ${krKort(iAlt)} kr. i alt`),
+    h("div", {class: "overskrift", style: "margin-top:16px"}, `Puljer · ${krKort(iAlt)} kr. i alt`),
     h("div", {class: "sx"},
-      gruppe("Skyld (ikke dine penge)", gammeltÅr ? null : pulje("Skat", sk.saldo, sk.reserve, (skatNu(sk) ? "var(--fejl)" : sk.mangler_paa_kontoen ? "#d97706" : "var(--ok)"), mk("s", "skyld")),
-        ob.puljer.filter(p => p.kategori === "skyld").map(fabzPulje)),
-      gruppe("Fabz", ob.puljer.filter(p => p.kategori !== "skyld").map(fabzPulje)),
-      gruppe("Privat", P.husbuffer ? hbPulje(P.husbuffer) : null, !P.husbuffer && P.husleje_d1 ? pulje("Husleje d. 1", P.husleje_d1.saldo, P.husleje_d1.maal, "#7c3aed", priv(), !!P.inbox) : null,
-        !P.husbuffer && P.buffer ? pulje("Buffer", P.buffer.saldo, P.buffer.maal, "#7c3aed", priv(), !!P.inbox) : null,
+      gruppe("Skat skyld (LÅST): ikke dine penge", gammeltÅr ? null : pulje("Skat", sk.saldo, sk.reserve, (skatNu(sk) ? "var(--fejl)" : sk.mangler_paa_kontoen ? "#d97706" : "var(--ok)"), mk("s", "skyld"))),
+      gruppe("Månedskassen", P.husbuffer ? hbPulje(P.husbuffer) : null, !P.husbuffer && P.husleje_d1 ? pulje("Husleje d. 1", P.husleje_d1.saldo, P.husleje_d1.maal, "#7c3aed", priv(), !!P.inbox) : null,
+        !P.husbuffer && P.buffer ? pulje("Buffer", P.buffer.saldo, P.buffer.maal, "#7c3aed", priv(), !!P.inbox) : null),
+      gruppe("Panel opsparinger", ob.puljer.map(fabzPulje),
         P.opsparing ? pulje(P.opsparing.navn || "Opsparing", P.opsparing.saldo, P.opsparing.maal, "#7c3aed", priv(), !!P.inbox) : null,
         egne.map(p => pulje(p.navn, p.saldo, p.maal, "#7c3aed", priv(), !!P.inbox, P.inbox ? privSlet(p.navn) : null)),
         sxKuv.map(x => h("div", {class: "pulje"}, h("div", {class: "r1"}, h("b", {}, x.navn.replace(/ danmark$/i, "")), priv(), h("div", {class: "spacer"}), h("b", {}, `${krKort(x.saldo)} kr.`))))),
-      // kontantkisten (Oscar 30/10): ikke i Saxo og ikke med i d. 1, løn eller skat, kun til brændstof og kontante ting
+      // kontantkisten (Oscar 30/10): ikke i banken og ikke med i d. 1, løn eller skat, kun til brændstof og kontante ting
       // kisten kan foldes sammen til titel og saldo, og historikken ligger bag "Se historik" (Oscar 2/11). Sammenfoldet huskes på enheden
       P.kontanter ? (() => { const kort = lager.get("kisteLukket") === "1", ps = P.kontanter.poster || [];
         return [h("div", {class: "sx-g fold", role: "button", "aria-expanded": String(!kort), onclick: () => { lager.set("kisteLukket", kort ? "0" : "1"); tegn(); }},
@@ -7858,7 +7859,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
   let bufS = HBl ? Math.max(0, HBl.saldo - HBl.maerke) : Math.max(0, ØK.P?.buffer?.saldo || 0), carry = RD?.saelg ? RD.saelg.start : -Math.max(0, sk.mangler_paa_kontoen || 0), fra = "";   // start i saldoen i dag (revision 3/11)
   // puljen under mærket (Oscar 5/11): d. 1 flytter den til Faste omkostninger (d1_liste), så firmaet betaler tilsvarende mindre i løn. Over mærket tæller bufS.
   // Bufferen er efter skat: i skatteåret 1:1 (basis er nettolønnen), derefter sparer hver krone 1 / efter_skat i løn med skat (revision 5/11)
-  // De følgende d. 1 kommer sidste måneds Buffer til Saxo tilbage som løn på samme måde (Oscar 5/11: "bruges til løn"): betalt som udgift den ene måned, dækning den næste
+  // De følgende d. 1 kommer sidste måneds Buffer til Månedskassen tilbage som løn på samme måde (Oscar 5/11: "bruges til løn"): betalt som udgift den ene måned, dækning den næste
   const iLøn = (ym, e) => !e || ym.startsWith(år0) ? e : Math.round(e / (LV?.L.efter_skat || 1));
   const ekstraLøn = ym => iLøn(ym, HBl ? Math.max(0, Math.min(HBl.saldo, HBl.maerke)) : 0);
   const fraBuffer = (ym, forrige) => iLøn(ym, HBl ? Math.min(lønMd(forrige)?.til_buffer || 0, HBl.maerke) : 0);
@@ -7887,7 +7888,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
         h("div", {class: "s"}, st_ === "rod" ? `Mangler ${krKort(E_.mangler)}` : st_ === "gul" ? "Kommer" : x.mangler > 0 ? `Mangler ${krKort(x.mangler)}` : "✓ Dækket"),
         st_ === "ok" ? h("div", {class: "f gem"}, `Gem ${krKort(E_.gem)} kr. på kontoen`) : st_ === "gul" ? h("div", {class: "f gem"}, `Mangler ${krKort(E_.mangler_i_dag)} kr., kommer inden ${til_}`) : st_ === "rod" ? h("div", {class: "f gem"}, `Mangler ${krKort(E_.mangler)} kr. til ${til_}`) : null,
         x.buf && !x.mangler ? h("div", {class: "f"}, "af bufferen") : x.af ? h("div", {class: "f"}, `af ${x.af}`) : null); })),
-    rRække("leve", ["Basis pr. måned ", h("span", {class: "muted sg-m"}, `firmaets faste ${krKort(LV.F.kr)} + din løn ${krKort(lønVis.netto)}` + (basisVis - LV.F.kr - lønVis.netto > 0 ? ` + skat til Saxo ${krKort(basisVis - LV.F.kr - lønVis.netto)}` : "")), lønVis.satser_mangler && !sk.satser_mangler ? ` · ${lønVis.skat_aar}-satser mangler, regnet med ${lønVis.satser_aar}` : null], `${krKort(basisVis)} kr.`,
+    rRække("leve", ["Basis pr. måned ", h("span", {class: "muted sg-m"}, `firmaets faste ${krKort(LV.F.kr)} + din løn ${krKort(lønVis.netto)}` + (basisVis - LV.F.kr - lønVis.netto > 0 ? ` + skat til Skat skyld ${krKort(basisVis - LV.F.kr - lønVis.netto)}` : "")), lønVis.satser_mangler && !sk.satser_mangler ? ` · ${lønVis.skat_aar}-satser mangler, regnet med ${lønVis.satser_aar}` : null], `${krKort(basisVis)} kr.`,
       h("div", {class: "rd-l"}, h("span", {}, "Firmaets faste udgifter ", h("span", {class: "muted"}, LV.F.linjer.slice(0, 4).map(x => `${x.navn} ${krKort(x.kr)}`).join(" · ") + (LV.F.linjer.length > 4 ? ` · ${LV.F.linjer.length - 4} andre ${krKort(LV.F.linjer.slice(4).reduce((t, x) => t + x.kr, 0))}` : "")), kilde("kontoudtog", LV.F.dato)), h("b", {}, krKort(LV.F.kr))),
       h("div", {class: "rd-l"}, h("span", {}, "Til dig privat ", priv(), h("span", {class: "muted"}, " " + LV.L.linjer.map(x => `${x.navn} ${krKort(x.kr)}`).join(" · ")), kilde("privat-data", LV.L.dato)), h("b", {}, krKort(LV.L.netto))),
       h("div", {class: "rd-l"}, h("span", {}, "Skat af lønnen ", h("span", {class: "muted"}, `AM-bidrag 8 % ${krKort(LV.L.am)} · skat regnet fra bunden ${krKort(LV.L.skat)}`), kilde("satser", LV.L.dato)), h("b", {}, krKort(LV.L.brutto - LV.L.netto))),
@@ -7958,7 +7959,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
     V.tjen_foer_skat ? h("div", {class: "pl-l"}, h("span", {}, `Sender hun ikke de ${krKort(-V.forskel)} kr., skal du tjene før skat`), h("b", {}, `${krKort(V.tjen_foer_skat)} kr./md. Det er med i Basis.`)) : null,
     V.sendt?.under ? h("div", {class: "pl-l", style: "color:var(--adv)"}, h("span", {}, `Hun har sendt ${krKort(V.sendt.kr)} kr., ${krKort(V.sendt.under)} kr. mindre end budgettet`), h("b", {}, `−${krKort(V.sendt.under)} kr.`)) : null,   // revision 11/11
     V.sendt?.ret_selv ? h("div", {class: "pl-l"}, h("span", {}, V.sendt.ret_selv > 0 ? `Overførslen til Buffer er lavet: læg selv ${krKort(V.sendt.ret_selv)} kr. mere i Buffer` : `Overførslen til Buffer er lavet: flyt selv ${krKort(-V.sendt.ret_selv)} kr. tilbage fra Buffer`), h("b", {})) : null,   // budgettet regner kun med det, hun sender (Oscar 11/11)
-    // det hun har sendt til d. 1 (Oscar 11/11): over budgettet går til Buffer i Saxo som en overførsel på listen. Fast aftale gør beløbet til budget
+    // det hun har sendt til d. 1 (Oscar 11/11): over budgettet går til Buffer på Månedskassen som en overførsel på listen. Fast aftale gør beløbet til budget
     h("div", {class: "pl-l"}, h("span", {}, `Har sendt til ${kortDato(V.d1)}`), h("span", {style: "display:flex;gap:6px;align-items:center"},
       h("input", {type: "number", inputmode: "numeric", style: "width:96px", value: String(V.sendt?.kr ?? V.sender), id: "vic-sendt"}),
       h("button", {class: "btn lille", type: "button", onclick: () => { const b = Math.round(Number($("vic-sendt").value)); if (b > 0) privatSend({kommando: "victoria-sendt", d1: V.d1, beloeb: b}, `${V.navn} har sendt ${krKort(b)} kr.`); }}, V.sendt ? "Ret" : "Gem"))),
@@ -8068,8 +8069,8 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
       // beskeden vises fra den forventede betalingsdag (jobstatus, Oscar 5/11: Fox torsdag før, ellers jobdato + 8)
       const fv = (D.jobstatus?.jobs || []).find(j => j.job_noegle === r.job_noegle)?.forventet;
       // hvor pengene skal hen, når de er kommet (Oscar 5/11): beløb og konto, ligesom overførselslinjen
-      const tilSaxo = () => { const s = Math.min(Math.round(b * andel), Math.max(0, skatRest)), nr = nrT(P0.kontonr?.Saxo); return [h("div", {}, skV || skStop ? `Overfør ${krKort(b - s)} kr. fra Lønkonto+ til Saxo: ${HB ? "Husleje d. 1 + Buffer" : "Buffer"}` : `Overfør ${krKort(b)} kr. fra Lønkonto+ til Saxo: ${krKort(s)} kr. Skat-puljen · ${krKort(b - s)} kr. ${HB ? "Husleje d. 1 + Buffer" : "Buffer"}`), nr ? h("div", {class: "ov-n"}, nr) : null]; };
-      if (fv) { if (iDg >= fv) betLinjer.push(betL(iDg > fv ? "rd" : "y", r.venter ? [h("b", {}, `${r.navn} ${kortDato(r.dato)} venter: ${krKort(b)} kr.`), ` ${r.venter}`] : [h("b", {}, iDg > fv ? `${r.navn} mangler ${krKort(b)} kr.` : `${r.navn} betaler for ${DAGE[dag(r.dato).getDay()]} ${kortDato(r.dato)}.`), iDg > fv ? ` (job ${kortDato(r.dato)})` : "", ...(iDg > fv ? [] : tilSaxo())], betaltKnap(r, iso => godkend(r, r.dato >= iDg, iso)))); return; }
+      const tilPuljer = () => { const s = Math.min(Math.round(b * andel), Math.max(0, skatRest)), hb = HB ? "Husleje d. 1 + Buffer" : "Buffer"; return [h("div", {}, skV || skStop || !s ? `Overfør ${krKort(b - s)} kr. fra Lønkonto+ til Månedskassen: ${hb}` : `Overfør ${krKort(s)} kr. fra Lønkonto+ til Skat skyld (LÅST) og ${krKort(b - s)} kr. til Månedskassen: ${hb}`)]; };   // konti 2/12
+      if (fv) { if (iDg >= fv) betLinjer.push(betL(iDg > fv ? "rd" : "y", r.venter ? [h("b", {}, `${r.navn} ${kortDato(r.dato)} venter: ${krKort(b)} kr.`), ` ${r.venter}`] : [h("b", {}, iDg > fv ? `${r.navn} mangler ${krKort(b)} kr.` : `${r.navn} betaler for ${DAGE[dag(r.dato).getDay()]} ${kortDato(r.dato)}.`), iDg > fv ? ` (job ${kortDato(r.dato)})` : "", ...(iDg > fv ? [] : tilPuljer())], betaltKnap(r, iso => godkend(r, r.dato >= iDg, iso)))); return; }
       if (r.dato < iDg && r.venter) betLinjer.push(betL("y", [h("b", {}, `${r.navn} ${kortDato(r.dato)} venter: ${krKort(b)} kr.`), ` ${r.venter}`], betaltKnap(r, iso => godkend(r, false, iso))));   // aftalt senere (Oscar 3/11)
       else if (r.dato < iDg) betLinjer.push(betL("rd", [h("b", {}, `${r.navn} mangler ${krKort(b)} kr.`), ` (job ${kortDato(r.dato)})`], betaltKnap(r, iso => godkend(r, false, iso))));
       else if (førJob(r.navn) && iDg >= torsdagFør(r.dato)) betLinjer.push(betL("y", [h("b", {}, `${r.navn} betaler for ${DAGE[dag(r.dato).getDay()]} ${kortDato(r.dato)}.`)], betaltKnap(r, iso => godkend(r, true, iso))));
@@ -8086,7 +8087,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
       return;
     }
     const s = skV || skStop ? 0 : skatDel(b), vist = r.maade === "dinero" ? Math.round(b * 1.25) : b;
-    betLinjer.push(betL("g", [h("b", {}, `Du har fået ${krKort(vist)} kr. fra ${r.navn}.`), s ? ` Overfør ${krKort(s)} kr. til Skat.` : skV || skStop ? "" : " Skat-puljen er dækket, pengene bliver på firmakontoen.", s && nrT(P0.kontonr?.Saxo) ? h("div", {class: "ov-n"}, nrT(P0.kontonr?.Saxo)) : null],
+    betLinjer.push(betL("g", [h("b", {}, `Du har fået ${krKort(vist)} kr. fra ${r.navn}.`), s ? ` Overfør ${krKort(s)} kr. til Skat skyld (LÅST).` : skV || skStop ? "" : " Skat-puljen er dækket, pengene bliver på firmakontoen."],
       knap(s ? "✓ Overført" : "✓ Set", () => kør("betaling-fordelt", [`--job=${r.navn}`, `--dato=${r.dato}`, `--skat=${s}`], {tekst: `${r.navn}: ${s ? krKort(s) + " kr. til Skat-puljen" : "set"}`, efter: ["betalinger", "mo"],
         med: () => { r.fordelt = {dato: iDag(), skat: s}; if (s) puljeMed("Skat", s); }}), true)));
   });
@@ -8112,31 +8113,31 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
           ØK.hov = "";
           kør("hov-plan", [`--ym=${HA.ym}`, `--mangler=${hovMangler}`, `--tekst=${tx}`], {tekst: "Plan sendt til Claude", efter: ["hov"],
             med: () => { (D.hov = D.hov || []).push({id: "…", ym: HA.ym, mangler: hovMangler, tekst: tx, tid: new Date().toISOString(), svar: null}); }}); }, true)]) : null;
-  // alle klubjobs' dele går fra Lønkonto+ til Saxo: én overførsel med det samlede beløb og fordelingen under (Oscar 3/11). ✓ registrerer hele fordelingen
-  // klubjobs (Oscar 11/11, skitse panel-klubjob-se-mere-2, B): én linje pr. job med det, der skal gøres, og Se mere med hvert sted: Saxo, hjælperne og det,
+  // alle klubjobs' dele går fra Lønkonto+ til puljerne: Skat skyld (LÅST), Månedskassen og Panel opsparinger (Oscar 3/11, konti 2/12). ✓ registrerer hele fordelingen
+  // klubjobs (Oscar 11/11, skitse panel-klubjob-se-mere-2, B): én linje pr. job med det, der skal gøres, og Se mere med hvert sted: puljerne, hjælperne og det,
   // der bliver på Lønkonto+ (fx skatten til restskatten). ✓ på hver linje, eller ét ✓ for det hele. Jobbet markeres fordelt, når alt er gjort
   klubD1.slice().reverse().forEach(k => {
-    const {x, dele, f, r, hon} = k, åben = dele.filter(d => !f[d[0]]), hÅ = hon.filter(o => !o.seddel_betalt), saxo = dele.reduce((s, d) => s + d[2], 0), saxoÅ = åben.reduce((s, d) => s + d[2], 0);
-    const hKr = hon.reduce((s, o) => s + (o.kr || 0), 0), bliver = Math.max(0, x.beloeb - saxo - hKr), id = `kj-${x.id}`, hvem = `${x.fra} ${kortDato(x.dato)}`;
-    const skatKr = (dele.find(d => d[0] === "skat") || [])[2] || 0, saxoLøn = dele.filter(d => d[0] !== "skat").reduce((s, d) => s + d[2], 0);   // løndelen, der flyttes til Saxo (revision 11/11: tælles ikke igen i lønnen fra klubjobs)
-    const fordelt = () => { if (r) kør("betaling-fordelt", [`--job=${r.navn}`, `--dato=${r.dato}`, `--skat=${skatKr}`, `--saxo=${saxoLøn}`, "--uden-pulje"], {tekst: `${r.navn}: fordelt`, efter: ["betalinger", "jobstatus"], med: () => { r.fordelt = {dato: iDag(), skat: skatKr}; }}); };
+    const {x, dele, f, r, hon} = k, åben = dele.filter(d => !f[d[0]]), hÅ = hon.filter(o => !o.seddel_betalt), pulj = dele.reduce((s, d) => s + d[2], 0), puljÅ = åben.reduce((s, d) => s + d[2], 0);
+    const hKr = hon.reduce((s, o) => s + (o.kr || 0), 0), bliver = Math.max(0, x.beloeb - pulj - hKr), id = `kj-${x.id}`, hvem = `${x.fra} ${kortDato(x.dato)}`;
+    const skatKr = (dele.find(d => d[0] === "skat") || [])[2] || 0, flyttet = dele.filter(d => d[0] !== "skat").reduce((s, d) => s + d[2], 0);   // løndelen, der flyttes til puljerne (revision 11/11: tælles ikke igen i lønnen fra klubjobs)
+    const fordelt = () => { if (r) kør("betaling-fordelt", [`--job=${r.navn}`, `--dato=${r.dato}`, `--skat=${skatKr}`, `--flyttet=${flyttet}`, "--uden-pulje"], {tekst: `${r.navn}: fordelt`, efter: ["betalinger", "jobstatus"], med: () => { r.fordelt = {dato: iDag(), skat: skatKr}; }}); };
     const sendt = navne => { if (!r) return; const omk = (r.omk || []).map(o => ({navn: o.navn, kr: o.indtastet ?? o.kr, moms: !!o.moms, betalt: !!o.betalt, ...(o.type ? {type: o.type} : {}), ...(o.seddel ? {seddel: o.seddel} : {}),
         ...(o.seddel_betalt || (o.type === "honorar" && navne.includes(o.navn)) ? {seddel_betalt: o.seddel_betalt || iDag()} : {})}));   // kun status: jobbets tal og skatten ændres ikke (revision 5/11)
       kør("betaling-omk", [`--job=${r.navn}`, `--dato=${r.dato}`, `--omk=${JSON.stringify(omk)}`], {tekst: `${hvem}: sendt til ${navne.join(" og ")}`, efter: ["betalinger", "jobstatus"],
         med: () => { (r.omk || []).forEach(o => { if (o.type === "honorar" && navne.includes(o.navn)) o.seddel_betalt = iDag(); }); }}); };
-    // jobbet markeres fordelt med det samme, når Saxo-delen er flyttet: så tæller lønnen fra klubjobs det ikke også (revision 11/11: Ranum talt to gange). Honoraret holder linjen åben
-    const gørSaxo = () => { åben.forEach(k.flyt); if (!k.erFordelt) fordelt(); }, alt = () => { if (saxoÅ) gørSaxo(); if (hÅ.length) sendt(hÅ.map(o => o.navn)); if (!saxoÅ && !hÅ.length && !k.erFordelt) fordelt(); };
-    const kunSaxo = gørSaxo, kunHon = o => sendt([o.navn]);
-    const dele_ = [saxoÅ ? `${krKort(saxoÅ)} kr. til Saxo` : null, ...hÅ.map(o => `${krKort(o.kr)} kr. til ${o.navn}`)].filter(Boolean), n = dele_.length;
+    // jobbet markeres fordelt med det samme, når puljedelen er flyttet: så tæller lønnen fra klubjobs det ikke også (revision 11/11: Ranum talt to gange). Honoraret holder linjen åben
+    const gørPulj = () => { åben.forEach(k.flyt); if (!k.erFordelt) fordelt(); }, alt = () => { if (puljÅ) gørPulj(); if (hÅ.length) sendt(hÅ.map(o => o.navn)); if (!puljÅ && !hÅ.length && !k.erFordelt) fordelt(); };
+    const kunPulj = gørPulj, kunHon = o => sendt([o.navn]), konti = [...new Set(åben.map(d => kontoFor(d[0])))];
+    const dele_ = [puljÅ ? `${krKort(puljÅ)} kr. til ${konti.join(" og ")}` : null, ...hÅ.map(o => `${krKort(o.kr)} kr. til ${o.navn}`)].filter(Boolean), n = dele_.length;
     const titel = `${hvem}: ` + [n ? `overfør ${dele_.join(" og ")}` : null, k.løn && !k.erFordelt ? `${n ? "lad" : "Lad"} ${krKort(k.løn)} kr. blive på Lønkonto+ til lønnen d. ${kortDato(P0.d1.dato)}` : null].filter(Boolean).join(", og ");   // Oscar 13/11: "Gem de her penge på lønkonto"
     const pil = h("span", {class: "kj-pil"});
     const række = (navn, under, kr_, handling) => h("div", {class: "kj-l"}, h("span", {class: "kj-t"}, h("b", {}, navn), under ? h("span", {class: "kj-u"}, under) : null), h("span", {class: "kj-h"}, h("b", {}, `${krKort(kr_)} kr.`), handling));
     const færdig = t => h("span", {class: "muted lille"}, t);
-    ovL.unshift(h("div", {class: "ov-r kj", "data-ov": "klub-saxo", "data-job": String(x.id)},
-      knap(n > 2 ? "✓ Overført alle" : n === 2 ? "✓ Overført begge" : saxoÅ ? "✓ Overført" : hÅ.length ? "✓ Sendt" : "✓ Set", alt, !ovL.length),
+    ovL.unshift(h("div", {class: "ov-r kj", "data-ov": "klub-puljer", "data-job": String(x.id)},
+      knap(n > 2 ? "✓ Overført alle" : n === 2 ? "✓ Overført begge" : puljÅ ? "✓ Overført" : hÅ.length ? "✓ Sendt" : "✓ Set", alt, !ovL.length),
       h("details", rdFold(id, {class: "kj-f"}), h("summary", {}, h("b", {}, titel), h("span", {class: "kj-se"}, "Se mere", pil)),
         h("div", {class: "kj-fold"},
-          saxo ? række("Til Saxo", [dele.map(d => `${krKort(d[2])} kr. ${d[1]}`).join(" · "), nrT(P0.kontonr?.Saxo) ? h("span", {class: "ov-n"}, nrT(P0.kontonr?.Saxo)) : null], saxo, saxoÅ ? knap("✓ Overført", kunSaxo, true) : færdig("Overført")) : null,
+          pulj ? række("Til puljerne", dele.map(d => `${krKort(d[2])} kr. ${d[1]} (${kontoFor(d[0])})`).join(" · "), pulj, puljÅ ? knap("✓ Overført", kunPulj, true) : færdig("Overført")) : null,
           hon.map(o => række(`Til ${o.navn}`, "Honorar", o.kr, o.seddel_betalt ? færdig("Sendt") : knap("✓ Sendt", () => kunHon(o)))),
           bliver ? række("Bliver på Lønkonto+", k.løn ? "Til lønnen d. 1" : skStop ? "Skatten venter, til tallene er afstemt" : "Omkostninger på jobbet", bliver, null)
             : h("div", {class: "kj-l kj-0"}, h("span", {}, "Tilbage på Lønkonto+"), h("span", {}, "0 kr.")),   // Oscar 12/11: Lønkonto+ skal være tom (skitse panel-b-som-firma)
@@ -8253,7 +8254,7 @@ function visSkat() {   // Økonomi og Skat (Oscar 28/10, skitse 3c): bjælker me
       linje("skat", værst(skatH.map(x => x[0])), `Skat ${sk.aar}`, skatH.map(hRk), fsKort, tallenBag, fold("Registrér B-indkomst", bIndkomstKort(bLinjer))),
       fk ? linje("firma", fk.prik, "Firmakonto", ...fkIndhold) : null,
       kasseL.length ? linje("kasse", null, h("span", {}, "Kassen"), h("div", {class: "sg-under"}, kasseL.map(j => h("div", {class: "rd-l"}, h("span", {}, `${kortDato(j.forventet)} ${j.navn}`), h("b", {}, `${krKort(j.maade === "dinero" ? j.plan.ekskl + j.plan.moms : j.plan.ekskl)} kr.`)))), h("div", {class: "rd-l"}, h("span", {}, "I alt"), h("b", {}, `${krKort(kasseL.reduce((s, j) => s + (j.maade === "dinero" ? j.plan.ekskl + j.plan.moms : j.plan.ekskl), 0))} kr.`))) : null,
-      linje("saxo", null, "Saxo og kontanter", puljer),
+      linje("puljer", null, "Puljer og kontanter", puljer),
       regFold ? linje("kuv", null, "Kuverter", regFold) : null,
       P.victoria ? linje("victoria", P.victoria.forskel < 0 || P.victoria.sendt?.under ? "y" : null, `${P.victoria.navn} til ${kortDato(P.victoria.d1)}`, victoriaDel(P.victoria)) : null,
       fbKort2 ? linje("fvs", null, "Varme, Vand og Strøm", fbKort2) : null,
@@ -8317,19 +8318,19 @@ function visGuide(navn) {
           h("button", {class: "btn primaer", type: "button", style: "margin-top:10px", onclick: () => kør("erhverv-gem", ["@json"], {json: {saldo: c.saldo, dato: c.dato, poster: c.poster},
             tekst: `Erhvervskontoen ${krKort(c.saldo)} kr.`, efter: ["mo"], med: () => { ØK.csv = null; ØK.guide = ØK.efterGuide || null; ØK.efterGuide = null; }})}, "Gem")) : null));
   }
-  if (navn === "saxo") {
-    const st = ØK.saxo ||= {};
+  if (navn === "puljer") {
+    const st = ØK.pSaldo ||= {};
     const række = (navn_, nu) => h("div", {class: "l"}, h("span", {}, navn_, h("span", {class: "muted lille", style: "margin-left:6px"}, `står nu ${nu == null ? "?" : krKort(nu)} kr.`)),
       inp(st, navn_, {type: "number", inputmode: "numeric", placeholder: "Ny saldo", style: "width:120px"}));
-    return side("Opdater saldoen i Saxo", "Tager 1 minut.",
-      trin(1, "Åbn ", h("b", {}, "Saxo"), "-appen, og log på."),
-      trin(2, "Se saldoen på hver pulje (konto) i Saxo, og skriv den herunder. Lad feltet stå tomt, hvis den er uændret."),
+    return side("Opdater saldoen på puljerne", "Tager 1 minut.",
+      trin(1, "Åbn ", h("b", {}, "Danske Bank"), "-appen, og log på."),
+      trin(2, "Skat er saldoen på Skat skyld (LÅST). Fabz-puljerne ligger på Panel opsparinger: skriv hver puljes del herunder. Lad feltet stå tomt, hvis den er uændret."),
       h("div", {class: "g-op", style: "text-align:left"}, h("div", {class: "liste"}, række("Skat", sk.saldo), ob.puljer.map(p => række(p.navn, p.saldo))),
         h("button", {class: "btn primaer", type: "button", style: "margin-top:10px", onclick: () => {
           const ænd = Object.entries(st).filter(([, v]) => v !== "" && v != null && !isNaN(Number(v)));
           if (!ænd.length) return alert("Skriv mindst én saldo");
           ænd.forEach(([n, v]) => kør("pulje", ["saet", n, String(Math.round(Number(v)))], {tekst: `${n} ${krKort(v)} kr.`, efter: ["mo"]}));
-          ØK.saxo = {}; ØK.guide = ØK.efterGuide || null; ØK.efterGuide = null; tegn();
+          ØK.pSaldo = {}; ØK.guide = ØK.efterGuide || null; ØK.efterGuide = null; tegn();
         }}, "Gem")));
   }
   if (navn === "taldag") {   // én fast Tal-dag om måneden (Oscar 28/10). To trin, ét ad gangen, upload nederst (Oscar 17/11: "ja det godt", skitse taldag-trin)
@@ -8475,9 +8476,9 @@ function ugeKort() {
   });
   return h("div", {class: "kort2 sk"},
     h("div", {class: "r1 sk-hoved"}, h("div", {class: "overskrift", style: "margin:0"}, `Salg i denne uge · uge ${ugeNr}`),
-      h("span", {class: "muted lille"}, "Mål pr. uge: " + sprintMål() + " sprints á 30 min, " + maal.samtaler_uge + " samtaler")),
+      h("span", {class: "muted lille"}, "Mål pr. uge: " + sprintMål() + " sprints á " + SPRINT_MIN + " min, " + maal.samtaler_uge + " samtaler")),
     h("div", {class: "sk-k4 sk-k3"},   // tydelige tekster (Oscar 26/10): hvad tallet er, og hvad målet er
-      h("div", {class: "sk-k " + kl(ugeSprints(idag), sprintMål())}, h("b", {}, `${ugeSprints(idag)} af ${sprintMål()}`), h("span", {}, `sprints á 30 min i denne uge · ${flertal(uge.length, "kontakt", "kontakter")}`)),   // ugemålet er sprints (Oscar 9/11), kontakterne tælles stadig
+      h("div", {class: "sk-k " + kl(ugeSprints(idag), sprintMål())}, h("b", {}, `${ugeSprints(idag)} af ${sprintMål()}`), h("span", {}, `sprints á ${SPRINT_MIN} min i denne uge · ${flertal(uge.length, "kontakt", "kontakter")}`)),   // ugemålet er sprints (Oscar 9/11), kontakterne tælles stadig
       h("div", {class: "sk-k " + kl(uge.filter(samtale).length, maal.samtaler_uge)}, h("b", {}, `${uge.filter(samtale).length} af ${maal.samtaler_uge}`), h("span", {}, "rigtige samtaler i denne uge (telefon eller møde)")),
       h("div", {class: "sk-k " + (opf.length ? "b" : "")}, h("b", {}, opf.length), h("span", {}, opf.length ? `${opf.length === 1 ? "kunde" : "kunder"} du skal følge op på i dag` : "ingen opfølgninger i dag · " + tilbudMd + " tilbud sendt i md."))),
     h("div", {class: "overskrift", style: "margin-top:14px"}, "Kontakter pr. dag"),
