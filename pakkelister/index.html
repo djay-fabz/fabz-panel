@@ -29,6 +29,12 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .add input{flex:1;min-width:0;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 .add .unpack{margin:0}
 span.main{cursor:default;padding-left:6px}
+.sw{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.sw.drag,.sw.open{background:#d70015}
+.sw>.item{position:relative;border-bottom:0;background:var(--bg);touch-action:pan-y;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.sw>.item[data-s="1"]{background:var(--out)}
+.sw-rm{position:absolute;top:0;right:0;bottom:0;width:84px;color:#fff;font-weight:600;text-align:center;visibility:hidden}
+.sw.drag .sw-rm,.sw.open .sw-rm{visibility:visible}
 .buy-h{cursor:default}
 .unpack[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .item .unpack+.unpack{margin-left:0}
@@ -321,7 +327,7 @@ function render(focus){
   var u=el("button",null,"Fortryd");u.type="button";u.id="undo";u.disabled=!undo.length;top.appendChild(u);
   view.appendChild(top);
   var bar=el("div","bar");
-  bar.appendChild(el("p","hint",editing?"Flyt ting med pilene, fjern dem, eller tilføj nye nederst i hver kategori. Tryk Køb på det, der skal købes først.":"1 tryk = fundet frem. 2 tryk = pakket. Pakkede ting er låst, til du trykker Pak ud. Ret antallet med \u2212 og +."));
+  bar.appendChild(el("p","hint",editing?"Flyt ting med pilene, eller tilføj nye nederst i hver kategori. Tryk Køb på det, der skal købes først.":"1 tryk = fundet frem. 2 tryk = pakket. Pakkede ting er låst, til du trykker Pak ud. Ret antallet med \u2212 og +. Swipe en ting til venstre for at fjerne den."));
   var eb=el("button","unpack",editing?"Færdig":"Ret listen");eb.type="button";eb.id="edit";bar.appendChild(eb);
   view.appendChild(bar);
   var cur=t.lists.filter(function(l){return l.key===tab})[0],toBuy=[];
@@ -332,7 +338,7 @@ function render(focus){
     toBuy.forEach(function(it){
       var row=el("div","item"),nm=el("span","main name",it[1]+(/par/.test(it[2])?" (par)":""));nm.dataset.id=it[0];
       var bb=el("button","unpack","Købt");bb.type="button";bb.id="b-"+it[0];bb.dataset.bought=it[0];bb.setAttribute("aria-label",it[1]+" er købt");
-      row.appendChild(nm);row.appendChild(el("span","qn",String(qty(t,it))));row.appendChild(bb);bi.appendChild(row);
+      row.appendChild(nm);row.appendChild(el("span","qn",String(qty(t,it))));row.appendChild(bb);bi.appendChild(swipe(row,it));
     });
   }
   cur.cats.forEach(function(cat){
@@ -348,9 +354,8 @@ function render(focus){
         var row=el("div","item"),nm=el("span","main name",it[1]);nm.dataset.id=it[0];
         var up=el("button","q","\u2191");up.type="button";up.id="up-"+it[0];up.dataset.mv="-1";up.dataset.it=it[0];up.disabled=i===0;up.setAttribute("aria-label","Flyt "+it[1]+" op");
         var dn=el("button","q","\u2193");dn.type="button";dn.id="dn-"+it[0];dn.dataset.mv="1";dn.dataset.it=it[0];dn.disabled=i===list.length-1;dn.setAttribute("aria-label","Flyt "+it[1]+" ned");
-        var rm=el("button","unpack","Fjern");rm.type="button";rm.dataset.rm=it[0];rm.setAttribute("aria-label","Fjern "+it[1]);
         var by=el("button","unpack","Køb");by.type="button";by.id="buy-"+it[0];by.dataset.buy=it[0];by.setAttribute("aria-pressed",String(isBuy(t,it[0])));by.setAttribute("aria-label",it[1]+" skal købes");
-        row.appendChild(up);row.appendChild(dn);row.appendChild(nm);row.appendChild(by);row.appendChild(rm);inner.appendChild(row);
+        row.appendChild(up);row.appendChild(dn);row.appendChild(nm);row.appendChild(by);inner.appendChild(row);
       });
       var add=el("div","add"),inp=el("input");inp.type="text";inp.id="add-"+cat.id;inp.maxLength=60;inp.placeholder="Ny ting";inp.autocomplete="off";inp.setAttribute("aria-label","Ny ting i "+cat.name);
       if(typed[inp.id])inp.value=typed[inp.id];
@@ -373,11 +378,16 @@ function render(focus){
         var un=el("button","unpack","Pak ud");un.type="button";un.id="u-"+it[0];un.dataset.unpack=it[0];un.setAttribute("aria-label","Pak "+it[1]+" ud igen");
         row.appendChild(n);row.appendChild(un);
       }else{row.appendChild(m);row.appendChild(n);row.appendChild(pl)}
-      inner.appendChild(row);
+      inner.appendChild(swipe(row,it));
     });
   });
   status();
   if(focus){var f=document.querySelector('[data-id="'+focus+'"],[data-cat="'+focus+'"],[data-tab="'+focus+'"],#'+focus);if(f)f.focus({preventScroll:true})}
+}
+// Rækken ligger oven på en rød flade med Fjern, som kommer frem, når rækken trækkes til venstre.
+function swipe(row,it){
+  var w=el("div","sw"),rm=el("button","sw-rm","Fjern");rm.type="button";rm.dataset.rm=it[0];rm.tabIndex=-1;rm.setAttribute("aria-label","Fjern "+it[1]);
+  w.appendChild(rm);w.appendChild(row);return w;
 }
 function status(){
   var f=$("foot");f.textContent="";
@@ -562,11 +572,7 @@ document.addEventListener("click",function(ev){
     undo.push(function(){ed[t.key].buy[yid]=[was?1:0,Date.now()];saveEd(t)});
     go(function(){render(b.dataset.buy?bid2:yid)})
   }
-  else if(b.dataset.rm){
-    var rid=b.dataset.rm;ed[t.key].del[rid]=[1,Date.now()];saveEd(t);
-    undo.push(function(){ed[t.key].del[rid]=[0,Date.now()];saveEd(t)});
-    go(function(){render("undo")})
-  }
+  else if(b.dataset.rm){removeItem(t,b.dataset.rm)}
   else if(b.dataset.add){
     var ac=b.dataset.add,inp=$("add-"+ac),nm=inp.value.trim().slice(0,60);if(!nm){inp.focus();return}
     var nid="x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -580,6 +586,49 @@ document.addEventListener("click",function(ev){
     w.classList.toggle("shut",!!shut[c]);w.inert=!!shut[c];
   }
   else if(b.dataset.tab){var tb=b.dataset.tab;if(b.getAttribute("aria-selected")==="true")return;lsPut("pak-tab-"+t.key,tb);go(function(){render(tb)},"fade")}
+});
+function removeItem(t,rid){
+  ed[t.key].del[rid]=[1,Date.now()];saveEd(t);
+  undo.push(function(){ed[t.key].del[rid]=[0,Date.now()];saveEd(t)});
+  go(function(){render("undo")});
+}
+// ---------- swipe for at fjerne ----------
+var SW=84, drag=null, eat=false;
+function swClose(w){var r=w.lastElementChild;r.style.transform="";w.classList.remove("open");setTimeout(function(){if(!w.classList.contains("open"))w.classList.remove("drag")},200)}
+function eatClick(){eat=true;setTimeout(function(){eat=false},400)}
+document.addEventListener("click",function(e){if(eat){eat=false;e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener("pointerdown",function(e){
+  if(!$("lock").hidden)return;
+  var o=document.querySelector(".sw.open");
+  if(o){if(e.target.closest(".sw-rm"))return;swClose(o);eatClick();return}
+  var row=e.target.closest(".sw>.item");if(!row||(e.pointerType==="mouse"&&e.button!==0))return;
+  drag={row:row,wrap:row.parentNode,x:e.clientX,y:e.clientY,off:0,on:false,id:e.pointerId};
+});
+document.addEventListener("pointermove",function(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+  if(!drag.on){
+    if(Math.abs(dy)>10&&Math.abs(dy)>=Math.abs(dx)){drag=null;return}
+    if(dx>-8||Math.abs(dx)<=Math.abs(dy))return;
+    drag.on=true;drag.wrap.classList.add("drag");drag.row.style.transition="none";try{drag.row.setPointerCapture(e.pointerId)}catch(x){}
+  }
+  drag.off=Math.min(0,dx);drag.row.style.transform="translateX("+drag.off+"px)";
+});
+function swEnd(e){
+  if(!drag||e.pointerId!==drag.id)return;
+  var d=drag;drag=null;if(!d.on)return;
+  eatClick();d.row.style.transition="";
+  if(e.type==="pointercancel"){swClose(d.wrap);return}
+  if(d.off<-0.5*d.wrap.offsetWidth){
+    d.row.style.transform="translateX(-100%)";
+    var t=trip(),id=d.wrap.firstElementChild.dataset.rm;setTimeout(function(){if(t)removeItem(t,id)},170);
+  }else if(d.off<-SW/2){d.wrap.classList.add("open");d.row.style.transform="translateX(-"+SW+"px)"}
+  else swClose(d.wrap);
+}
+document.addEventListener("pointerup",swEnd);document.addEventListener("pointercancel",swEnd);
+document.addEventListener("keydown",function(e){
+  var m=e.target.closest&&e.target.closest(".sw .main");
+  if(m&&(e.key==="Delete"||e.key==="Backspace")&&trip()){e.preventDefault();removeItem(trip(),m.dataset.id)}
 });
 document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.matches&&e.target.matches(".add input")){e.preventDefault();e.target.nextElementSibling.click()}});
 window.addEventListener("hashchange",function(){undo=[];editing=false;go(function(){render();window.scrollTo(0,0)},trip()?"fwd":"back");syncAll()});
