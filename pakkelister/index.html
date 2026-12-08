@@ -467,7 +467,15 @@ function setup(err){
         if(a!==b){setup("Koderne var ikke ens. Prøv igen.");return true}
         try{
           var r=await gh("noegle.json","PUT",{message:"Nøgle til pakkelister",content:b64(JSON.stringify(await seal(a,t)))},t);
-          if(!r.ok){setup(r.status===401||r.status===403||r.status===404?"Nøglen har ikke adgang til pakkelister-data.":"GitHub svarede "+r.status+". Prøv igen.");return true}
+          if(!r.ok){
+            var why="GitHub svarede "+r.status+". Prøv igen.";
+            if(r.status===401)why="GitHub kender ikke nøglen. Kopiér den igen, eller lav en ny.";
+            else if(r.status===403||r.status===404){
+              var pub=await fetch("https://api.github.com/repos/djay-fabz/pakkelister-data",{cache:"no-store"});
+              why=pub.status===404?"Lageret djay-fabz/pakkelister-data findes ikke, eller det er ikke offentligt (Public).":"Nøglen må ikke skrive i pakkelister-data. Den skal have Contents: Read and write til netop det lager.";
+            }
+            setup(why);return true;
+          }
         }catch(e){setup("Ingen forbindelse til GitHub. Prøv igen.");return true}
         token=t;lsPut(LS_TOKEN,t);closeLock();render();syncAll();return true;
       });
