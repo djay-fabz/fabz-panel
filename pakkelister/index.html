@@ -13,7 +13,7 @@ html{touch-action:manipulation;-webkit-text-size-adjust:100%}
 button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:560px;margin:0 auto;padding:16px 16px 60px}
-h1{font-size:22px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
+h1{font-size:22px;margin:0 0 12px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
 h1 a{color:var(--muted);text-decoration:none;font-weight:400;font-size:16px}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
 :focus-visible{outline:2px solid var(--ink);outline-offset:1px}
@@ -24,6 +24,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .top button:disabled{opacity:.35;cursor:default}
 .hint{color:var(--muted);font-size:13px;margin:8px 0 0}
 .trip{display:flex;justify-content:space-between;gap:12px;padding:16px 6px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;font-weight:600}
+h1 small,.trip small{font-size:14px;font-weight:400;color:var(--muted)}
+.trip small{display:block}
 .trip span{font-weight:400;color:var(--muted);font-variant-numeric:tabular-nums}
 .cat-h{width:100%;display:flex;gap:8px;padding:14px 0 8px;font-weight:700;border-bottom:1px solid var(--line)}
 .cat-h .n{flex:1}
@@ -94,7 +96,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 (function(){
 "use strict";
 var TRIPS=[
- {key:"thailand", name:"Thailand", lists:[
+ {key:"thailand", name:"Thailand", date:"14 - 30 dec. 2026", lists:[
   {key:"faelles", name:"Fælles", cats:[
     {id:"f-foer", name:"Husk før afrejse", items:[
       ["f-pasgyld","Tjek at begge pas gælder til mindst juni 2027","",""],
@@ -355,11 +357,11 @@ function render(focus){
     title.textContent="Pakkelister";document.title="Pakkelister";
     TRIPS.forEach(function(x){
       var all=items(x),done=all.filter(function(it){return st(x,it[0])===2}).length;
-      var a=el("a","trip",x.name);a.href="#"+x.key;a.appendChild(el("span",null,done+"/"+all.length));view.appendChild(a);
+      var a=el("a","trip");a.href="#"+x.key;var nm=el("div",null,x.name);if(x.date)nm.appendChild(el("small",null,x.date));a.appendChild(nm);a.appendChild(el("span",null,done+"/"+all.length));view.appendChild(a);
     });
     status();return;
   }
-  var back=el("a",null,"‹ Lister");back.href="#";title.appendChild(back);title.appendChild(el("span",null,t.name));document.title="Pakkeliste "+t.name;
+  var back=el("a",null,"‹ Lister");back.href="#";title.appendChild(back);title.appendChild(el("span",null,t.name));if(t.date)title.appendChild(el("small",null,t.date));document.title="Pakkeliste "+t.name;
   var tab=lsRaw("pak-tab-"+t.key);if(!t.lists.some(function(l){return l.key===tab}))tab=t.lists[0].key;
   var top=el("div","top");
   t.lists.forEach(function(l){var b=el("button",null,l.name);b.type="button";b.dataset.tab=l.key;b.setAttribute("aria-selected",String(l.key===tab));top.appendChild(b)});
