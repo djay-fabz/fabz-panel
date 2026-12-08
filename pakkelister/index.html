@@ -37,7 +37,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .box{flex:none;width:22px;height:22px;border:2px solid var(--muted);border-radius:4px;display:grid;place-items:center;font-size:15px;line-height:1;font-weight:700}
 .name{flex:1;min-width:0;overflow-wrap:anywhere}
 .item[data-s="1"]{background:var(--out)}
-.item[data-s="1"] .box{border-color:var(--ink)}
+.item[data-s="1"] .box{border-color:#f2b800;background:#f2b800}
 .item[data-s="2"]{color:var(--muted)}
 .item[data-s="2"] .name{text-decoration:line-through}
 .item[data-s="2"] .box{border-color:var(--done);background:var(--done);color:var(--bg)}
@@ -64,6 +64,23 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .setup input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
 .setup .go{background:var(--ink);color:var(--bg);border-radius:6px;padding:10px;text-align:center}
 .err{color:#c0392b!important}
+/* Bevægelse: korte, afdæmpede overgange (ca. 200 ms, ease-out), og et lille tryk-svar på alt, der kan trykkes på. */
+.rows{display:grid;grid-template-rows:1fr;transition:grid-template-rows .24s cubic-bezier(.2,.8,.2,1)}
+.rows.shut{grid-template-rows:0fr}
+.rows-in{overflow:hidden;min-height:0}
+.cat-h .sign{display:inline-block;width:12px;text-align:center}
+.top button,.q,.trip,.cat-h,.setup .go{transition:transform .12s ease-out,background-color .15s,opacity .15s}
+.top button:active,.q:active,.setup .go:active{transform:scale(.94)}
+.trip:active,.cat-h:active{opacity:.55}
+.box{transition:transform .12s ease-out}
+.main:active .box{transform:scale(.85)}
+.keys button:active{transform:scale(.95)}
+#lock{animation:fade .2s ease-out}
+@keyframes fade{from{opacity:0}}
+::view-transition{pointer-events:none}
+::view-transition-group(*){animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(root),::view-transition-new(root){animation:none}
+@media (prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -330,7 +347,7 @@ function items(t){var a=[];t.lists.forEach(function(l){l.cats.forEach(function(c
 function st(t,id){var v=stamps[t.key][id],s=v&&v[0];return s===2?2:s===1?1:0}
 function qty(t,it){var v=stamps[t.key][it[0]];return v&&typeof v[2]==="number"?v[2]:(parseInt(it[2],10)||1)}
 function find(t,id){return items(t).filter(function(it){return it[0]===id})[0]}
-var MARK=["","•","✓"], WORD=["mangler","fundet frem","pakket"];
+var MARK=["","","✓"], WORD=["mangler","fundet frem","pakket"];
 
 function render(focus){
   var t=trip(),view=$("view"),title=$("title");view.textContent="";title.textContent="";
@@ -352,12 +369,12 @@ function render(focus){
   t.lists.filter(function(l){return l.key===tab})[0].cats.forEach(function(cat){
     var done=cat.items.filter(function(it){return st(t,it[0])===2});
     var h=el("button","cat-h");h.type="button";h.dataset.cat=cat.id;h.setAttribute("aria-expanded",String(!shut[cat.id]));
-    h.appendChild(el("span",null,shut[cat.id]?"+":"−"));h.appendChild(el("span","n",cat.name));
+    h.appendChild(el("span","sign",shut[cat.id]?"+":"−"));h.appendChild(el("span","n",cat.name));
     h.appendChild(el("span","c",done.length+"/"+cat.items.length));
     view.appendChild(h);
-    if(shut[cat.id])return;
+    var wrap=el("div","rows"+(shut[cat.id]?" shut":"")),inner=el("div","rows-in");wrap.inert=!!shut[cat.id];wrap.appendChild(inner);view.appendChild(wrap);
     cat.items.filter(function(it){return st(t,it[0])!==2}).concat(done).forEach(function(it){
-      var s=st(t,it[0]),q=qty(t,it),row=el("div","item");row.dataset.s=s;row.dataset.q=q;
+      var s=st(t,it[0]),q=qty(t,it),row=el("div","item");row.dataset.s=s;row.dataset.q=q;if(!shut[cat.id])row.style.viewTransitionName="i-"+it[0];
       var b=el("button","main");b.type="button";b.dataset.id=it[0];
       b.appendChild(el("span","box",MARK[s]));
       b.appendChild(el("span","name",it[1]+(/par/.test(it[2])?" (par)":"")));
@@ -366,7 +383,7 @@ function render(focus){
       var n=el("span","qn",String(q));
       var pl=el("button","q","+");pl.type="button";pl.id="q-"+it[0]+"-p";pl.dataset.q="1";pl.dataset.of=it[0];pl.setAttribute("aria-label","Flere "+it[1]);
       row.appendChild(b);row.appendChild(m);row.appendChild(n);row.appendChild(pl);
-      view.appendChild(row);
+      inner.appendChild(row);
     });
   });
   status();
@@ -379,6 +396,10 @@ function status(){
 }
 function keep(){var a=document.activeElement;return a&&a.dataset?(a.dataset.id||a.dataset.cat||a.dataset.tab||a.id):null}
 
+// Flytter rækkerne blødt, når en ting skifter plads. Uden understøttelse tegnes der bare om.
+function go(fn){
+  if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion:reduce)").matches)document.startViewTransition(fn);else fn();
+}
 // ---------- deling via pakkelister-data ----------
 var busy={}, timers={};
 function gh(path,method,body,auth){
@@ -517,10 +538,15 @@ document.addEventListener("click",function(ev){
   var t=trip();
   if(b.id==="share-on"){lsPut(LS_SKIP,null);lock();return}
   if(!t)return;
-  if(b.dataset.id){var id=b.dataset.id,old=st(t,id);undo.push([t.key,id,old,qty(t,find(t,id))]);put(t,id,old===0?1:old===1?2:0);render(old===0?id:null)}
+  if(b.dataset.id){var id=b.dataset.id,old=st(t,id);undo.push([t.key,id,old,qty(t,find(t,id))]);put(t,id,old===0?1:old===1?2:0);go(function(){render(old===0?id:null)})}
   else if(b.dataset.of){var it=find(t,b.dataset.of),q0=qty(t,it),q1=Math.max(0,q0+Number(b.dataset.q));if(q1!==q0){undo.push([t.key,it[0],st(t,it[0]),q0]);put(t,it[0],st(t,it[0]),q1)}render(q1===0?"q-"+it[0]+"-p":b.id)}
-  else if(b.id==="undo"){var u=undo.pop();if(u){put(TRIPS.filter(function(x){return x.key===u[0]})[0],u[1],u[2],u[3])}render("undo")}
-  else if(b.dataset.cat){var c=b.dataset.cat;if(shut[c])delete shut[c];else shut[c]=1;lsSet("pak-closed",shut);render(c)}
+  else if(b.id==="undo"){var u=undo.pop();if(u){put(TRIPS.filter(function(x){return x.key===u[0]})[0],u[1],u[2],u[3])}go(function(){render("undo")})}
+  else if(b.dataset.cat){
+    var c=b.dataset.cat,w=b.nextElementSibling;if(shut[c])delete shut[c];else shut[c]=1;lsSet("pak-closed",shut);
+    b.setAttribute("aria-expanded",String(!shut[c]));b.querySelector(".sign").textContent=shut[c]?"+":"−";
+    w.classList.toggle("shut",!!shut[c]);w.inert=!!shut[c];
+    Array.prototype.forEach.call(w.querySelectorAll(".item"),function(r){r.style.viewTransitionName=shut[c]?"":"i-"+r.querySelector(".main").dataset.id});
+  }
   else if(b.dataset.tab){lsPut("pak-tab-"+t.key,b.dataset.tab);render(b.dataset.tab)}
 });
 window.addEventListener("hashchange",function(){undo=[];render();window.scrollTo(0,0);syncAll()});
