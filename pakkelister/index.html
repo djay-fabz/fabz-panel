@@ -22,7 +22,16 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .top [data-tab]{flex:1;min-width:0}
 .top [aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .top button:disabled{opacity:.35;cursor:default}
-.hint{color:var(--muted);font-size:13px;margin:8px 0 0}
+.hint{color:var(--muted);font-size:13px;margin:0;flex:1}
+.bar{display:flex;gap:10px;align-items:flex-start;margin-top:8px}
+.bar .unpack{margin:0;white-space:nowrap}
+.add{display:flex;gap:6px;padding:8px 6px;border-bottom:1px solid var(--line)}
+.add input{flex:1;min-width:0;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.add .unpack{margin:0}
+span.main{cursor:default;padding-left:6px}
+.buy-h{cursor:default}
+.unpack[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.item .unpack+.unpack{margin-left:0}
 .trip{display:flex;justify-content:space-between;gap:12px;padding:16px 6px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;font-weight:600}
 h1 small,.trip small{font-size:14px;font-weight:400;color:var(--muted)}
 .trip small{display:block}
@@ -360,16 +369,40 @@ function $(id){return document.getElementById(id)}
 // stamps[tur] = {id:[status,tid]}. Nyeste tid vinder, når to telefoner flettes.
 var stamps={}, shut=lsGet("pak-closed",{}), undo=[], token=lsRaw(LS_TOKEN), note="";
 TRIPS.forEach(function(t){stamps[t.key]=lsGet("pak-v2-"+t.key,null)||{}});
+// Rettelser til listen: add = {id:[navn,kategori,tid]}, del = {id:[1 eller 0,tid]}, order = {kategori:[[id'er],tid]}. Nyeste tid vinder.
+var ed={}, editing=false;
+TRIPS.forEach(function(t){var e=lsGet("pak-ed-"+t.key,null)||{};ed[t.key]={add:e.add||{},del:e.del||{},order:e.order||{},buy:e.buy||{}}});
+// buy = {id:[1 eller 0,tid]}: ting, der skal købes, før de kan pakkes.
+var BUY_FIRST={"f-myg":1};
+function isBuy(t,id){var v=ed[t.key].buy[id];return v?!!v[0]:!!BUY_FIRST[id]}
+function eff(t,cat){
+  var e=ed[t.key],a=cat.items.slice();
+  Object.keys(e.add).filter(function(id){return e.add[id][1]===cat.id}).sort(function(x,y){return e.add[x][2]-e.add[y][2]}).forEach(function(id){a.push([id,String(e.add[id][0]),"",""])});
+  a=a.filter(function(it){var d=e.del[it[0]];return !(d&&d[0])});
+  var o=e.order[cat.id];
+  if(o&&Array.isArray(o[0])){
+    var pos={};o[0].forEach(function(id,i){pos[id]=i});
+    a=a.map(function(it,i){return [it,i]}).sort(function(x,y){
+      var px=pos[x[0][0]],py=pos[y[0][0]];
+      if(px==null&&py==null)return x[1]-y[1];if(px==null)return 1;if(py==null)return -1;return px-py;
+    }).map(function(x){return x[0]});
+  }
+  return a;
+}
+function catOf(t,id){var hit=null;t.lists.forEach(function(l){l.cats.forEach(function(c){if(eff(t,c).some(function(it){return it[0]===id}))hit=c})});return hit}
+function saveEd(t){lsSet("pak-ed-"+t.key,ed[t.key]);clearTimeout(timers[t.key]);timers[t.key]=setTimeout(function(){sync(t.key)},1200)}
 if(!lsRaw("pak-v2-thailand")){var old=lsGet("thai-pak-v2",null);if(old){stamps.thailand=old;lsSet("pak-v2-thailand",old)}}
 function trip(){var k=location.hash.slice(1);return TRIPS.filter(function(t){return t.key===k})[0]||null}
-function items(t){var a=[];t.lists.forEach(function(l){l.cats.forEach(function(c){a=a.concat(c.items)})});return a}
+function items(t){var a=[];t.lists.forEach(function(l){l.cats.forEach(function(c){a=a.concat(eff(t,c))})});return a}
 function st(t,id){var v=stamps[t.key][id],s=v&&v[0];return s===2?2:s===1?1:0}
 function qty(t,it){var v=stamps[t.key][it[0]];return v&&typeof v[2]==="number"?v[2]:(parseInt(it[2],10)||1)}
 function find(t,id){return items(t).filter(function(it){return it[0]===id})[0]}
 var MARK=["","","✓"], WORD=["mangler","fundet frem","pakket"];
 
 function render(focus){
-  var t=trip(),view=$("view"),title=$("title");view.textContent="";title.textContent="";
+  var t=trip(),view=$("view"),title=$("title"),typed={};
+  Array.prototype.forEach.call(view.querySelectorAll(".add input"),function(i){if(i.value)typed[i.id]=i.value});
+  view.textContent="";title.textContent="";
   if(!t){
     title.textContent="Pakkelister";document.title="Pakkelister";
     TRIPS.forEach(function(x){
@@ -384,15 +417,45 @@ function render(focus){
   t.lists.forEach(function(l){var b=el("button",null,l.name);b.type="button";b.dataset.tab=l.key;b.setAttribute("aria-selected",String(l.key===tab));top.appendChild(b)});
   var u=el("button",null,"Fortryd");u.type="button";u.id="undo";u.disabled=!undo.length;top.appendChild(u);
   view.appendChild(top);
-  view.appendChild(el("p","hint","1 tryk = fundet frem. 2 tryk = pakket. Pakkede ting er låst, til du trykker Pak ud. Ret antallet med \u2212 og +."));
-  t.lists.filter(function(l){return l.key===tab})[0].cats.forEach(function(cat){
-    var done=cat.items.filter(function(it){return st(t,it[0])===2});
+  var bar=el("div","bar");
+  bar.appendChild(el("p","hint",editing?"Flyt ting med pilene, fjern dem, eller tilføj nye nederst i hver kategori. Tryk Køb på det, der skal købes først.":"1 tryk = fundet frem. 2 tryk = pakket. Pakkede ting er låst, til du trykker Pak ud. Ret antallet med \u2212 og +."));
+  var eb=el("button","unpack",editing?"Færdig":"Ret listen");eb.type="button";eb.id="edit";bar.appendChild(eb);
+  view.appendChild(bar);
+  var cur=t.lists.filter(function(l){return l.key===tab})[0],toBuy=[];
+  if(!editing)cur.cats.forEach(function(cat){eff(t,cat).forEach(function(it){if(isBuy(t,it[0])&&st(t,it[0])!==2)toBuy.push(it)})});
+  if(toBuy.length){
+    var bh=el("div","cat-h buy-h");bh.appendChild(el("span","n","Skal købes"));bh.appendChild(el("span","c",String(toBuy.length)));view.appendChild(bh);
+    var bw=el("div","rows");var bi=el("div","rows-in");bw.appendChild(bi);view.appendChild(bw);
+    toBuy.forEach(function(it){
+      var row=el("div","item"),nm=el("span","main name",it[1]+(/par/.test(it[2])?" (par)":""));nm.dataset.id=it[0];
+      var bb=el("button","unpack","Købt");bb.type="button";bb.id="b-"+it[0];bb.dataset.bought=it[0];bb.setAttribute("aria-label",it[1]+" er købt");
+      row.appendChild(nm);row.appendChild(el("span","qn",String(qty(t,it))));row.appendChild(bb);bi.appendChild(row);
+    });
+  }
+  cur.cats.forEach(function(cat){
+    var list=eff(t,cat);if(!editing)list=list.filter(function(it){return toBuy.indexOf(it)<0&&!(isBuy(t,it[0])&&st(t,it[0])!==2)});
+    var done=list.filter(function(it){return st(t,it[0])===2});
     var h=el("button","cat-h");h.type="button";h.dataset.cat=cat.id;h.setAttribute("aria-expanded",String(!shut[cat.id]));
     h.appendChild(el("span","sign",shut[cat.id]?"+":"−"));h.appendChild(el("span","n",cat.name));
-    h.appendChild(el("span","c",done.length+"/"+cat.items.length));
+    h.appendChild(el("span","c",done.length+"/"+list.length));
     view.appendChild(h);
     var wrap=el("div","rows"+(shut[cat.id]?" shut":"")),inner=el("div","rows-in");wrap.inert=!!shut[cat.id];wrap.appendChild(inner);view.appendChild(wrap);
-    cat.items.filter(function(it){return st(t,it[0])!==2}).concat(done).forEach(function(it){
+    if(editing){
+      list.forEach(function(it,i){
+        var row=el("div","item"),nm=el("span","main name",it[1]);nm.dataset.id=it[0];
+        var up=el("button","q","\u2191");up.type="button";up.id="up-"+it[0];up.dataset.mv="-1";up.dataset.it=it[0];up.disabled=i===0;up.setAttribute("aria-label","Flyt "+it[1]+" op");
+        var dn=el("button","q","\u2193");dn.type="button";dn.id="dn-"+it[0];dn.dataset.mv="1";dn.dataset.it=it[0];dn.disabled=i===list.length-1;dn.setAttribute("aria-label","Flyt "+it[1]+" ned");
+        var rm=el("button","unpack","Fjern");rm.type="button";rm.dataset.rm=it[0];rm.setAttribute("aria-label","Fjern "+it[1]);
+        var by=el("button","unpack","Køb");by.type="button";by.id="buy-"+it[0];by.dataset.buy=it[0];by.setAttribute("aria-pressed",String(isBuy(t,it[0])));by.setAttribute("aria-label",it[1]+" skal købes");
+        row.appendChild(up);row.appendChild(dn);row.appendChild(nm);row.appendChild(by);row.appendChild(rm);inner.appendChild(row);
+      });
+      var add=el("div","add"),inp=el("input");inp.type="text";inp.id="add-"+cat.id;inp.maxLength=60;inp.placeholder="Ny ting";inp.autocomplete="off";inp.setAttribute("aria-label","Ny ting i "+cat.name);
+      if(typed[inp.id])inp.value=typed[inp.id];
+      var ab=el("button","unpack","Tilføj");ab.type="button";ab.dataset.add=cat.id;
+      add.appendChild(inp);add.appendChild(ab);inner.appendChild(add);
+      return;
+    }
+    list.filter(function(it){return st(t,it[0])!==2}).concat(done).forEach(function(it){
       var s=st(t,it[0]),q=qty(t,it),row=el("div","item");row.dataset.s=s;row.dataset.q=q;
       var b=el("button","main");b.type="button";b.dataset.id=it[0];
       b.appendChild(el("span","box",MARK[s]));
@@ -447,15 +510,19 @@ async function sync(k,tries){
   if(!token||busy[k])return;
   busy[k]=true;
   try{
-    var r=await gh(k+".json","GET",null,token),sha=null,remote={};
+    var r=await gh(k+".json","GET",null,token),sha=null,doc={};
     if(r.status===401){token=null;lsPut(LS_TOKEN,null);note="Nøglen virker ikke længere. Krydser gemmes kun på denne telefon.";return}
-    if(r.ok){var j=await r.json();sha=j.sha;try{remote=JSON.parse(unb64(j.content)).items||{}}catch(e){}}
+    if(r.ok){var j=await r.json();sha=j.sha;try{doc=JSON.parse(unb64(j.content))||{}}catch(e){}}
     else if(r.status!==404)throw 0;
-    var mine=stamps[k],changed=false;
-    Object.keys(remote).forEach(function(id){var x=remote[id];if(Array.isArray(x)&&(!mine[id]||x[1]>mine[id][1])){mine[id]=x.slice(0,3);changed=true}});
-    if(changed){lsSet("pak-v2-"+k,mine);render(keep())}
-    if(Object.keys(mine).some(function(id){return !remote[id]||mine[id][1]>remote[id][1]})){
-      var body={message:"Pakkeliste "+k,content:b64(JSON.stringify({items:mine}))};if(sha)body.sha=sha;
+    var e=ed[k],changed=false,push=false;
+    [["items",stamps[k],1],["add",e.add,2],["del",e.del,1],["order",e.order,1],["buy",e.buy,1]].forEach(function(m){
+      var R=doc[m[0]]&&typeof doc[m[0]]==="object"?doc[m[0]]:{},L=m[1],ti=m[2];
+      Object.keys(R).forEach(function(id){var x=R[id];if(Array.isArray(x)&&typeof x[ti]==="number"&&(!L[id]||x[ti]>L[id][ti])){L[id]=x.slice();changed=true}});
+      if(Object.keys(L).some(function(id){return !Array.isArray(R[id])||L[id][ti]>R[id][ti]}))push=true;
+    });
+    if(changed){lsSet("pak-v2-"+k,stamps[k]);lsSet("pak-ed-"+k,e);render(keep())}
+    if(push){
+      var body={message:"Pakkeliste "+k,content:b64(JSON.stringify({items:stamps[k],add:e.add,del:e.del,order:e.order,buy:e.buy}))};if(sha)body.sha=sha;
       var p=await gh(k+".json","PUT",body,token);
       if(p.status===409||p.status===422){busy[k]=false;if((tries||0)<4)setTimeout(function(){sync(k,(tries||0)+1)},500);return}
       if(!p.ok)throw 0;
@@ -573,10 +640,37 @@ document.addEventListener("click",function(ev){
   var t=trip();
   if(b.id==="share-on"){lsPut(LS_SKIP,null);lock();return}
   if(!t)return;
-  if(b.dataset.id){var id=b.dataset.id,old=st(t,id);if(old===2)return;undo.push([t.key,id,old,qty(t,find(t,id))]);put(t,id,old+1);go(function(){render(old===0?id:"u-"+id)})}
-  else if(b.dataset.unpack){var ui=b.dataset.unpack;undo.push([t.key,ui,2,qty(t,find(t,ui))]);put(t,ui,0);go(function(){render(ui)})}
-  else if(b.dataset.of){var it=find(t,b.dataset.of),q0=qty(t,it),q1=Math.max(0,q0+Number(b.dataset.q));if(q1!==q0){undo.push([t.key,it[0],st(t,it[0]),q0]);put(t,it[0],st(t,it[0]),q1)}render(q1===0?"q-"+it[0]+"-p":b.id)}
-  else if(b.id==="undo"){var u=undo.pop();if(u){put(TRIPS.filter(function(x){return x.key===u[0]})[0],u[1],u[2],u[3])}go(function(){render("undo")})}
+  if(b.dataset.id){var id=b.dataset.id,old=st(t,id);if(old===2)return;var q0=qty(t,find(t,id));undo.push(function(){put(t,id,old,q0)});put(t,id,old+1);go(function(){render(old===0?id:"u-"+id)})}
+  else if(b.dataset.unpack){var ui=b.dataset.unpack;var uq=qty(t,find(t,ui));undo.push(function(){put(t,ui,2,uq)});put(t,ui,0);go(function(){render(ui)})}
+  else if(b.dataset.of){var it=find(t,b.dataset.of),qa=qty(t,it),q1=Math.max(0,qa+Number(b.dataset.q)),sa=st(t,it[0]);if(q1!==qa){undo.push(function(){put(t,it[0],sa,qa)});put(t,it[0],sa,q1)}render(q1===0?"q-"+it[0]+"-p":b.id)}
+  else if(b.id==="undo"){var u=undo.pop();if(u)u();go(function(){render("undo")})}
+  else if(b.id==="edit"){editing=!editing;go(function(){render("edit")},"fade")}
+  else if(b.dataset.mv){
+    var mc=catOf(t,b.dataset.it);if(!mc)return;
+    var ids=eff(t,mc).map(function(x){return x[0]}),i=ids.indexOf(b.dataset.it),j=i+Number(b.dataset.mv);if(j<0||j>=ids.length)return;
+    var before=ids.slice();ids[i]=ids[j];ids[j]=b.dataset.it;
+    ed[t.key].order[mc.id]=[ids,Date.now()];saveEd(t);
+    undo.push(function(){ed[t.key].order[mc.id]=[before,Date.now()];saveEd(t)});
+    var bid=b.id;go(function(){render(bid);var f=$(bid);if(f&&f.disabled){var o=$((bid.slice(0,2)==="up"?"dn":"up")+bid.slice(2));if(o)o.focus({preventScroll:true})}})
+  }
+  else if(b.dataset.buy||b.dataset.bought){
+    var yid=b.dataset.buy||b.dataset.bought,was=isBuy(t,yid),bid2=b.id;
+    ed[t.key].buy[yid]=[was?0:1,Date.now()];saveEd(t);
+    undo.push(function(){ed[t.key].buy[yid]=[was?1:0,Date.now()];saveEd(t)});
+    go(function(){render(b.dataset.buy?bid2:yid)})
+  }
+  else if(b.dataset.rm){
+    var rid=b.dataset.rm;ed[t.key].del[rid]=[1,Date.now()];saveEd(t);
+    undo.push(function(){ed[t.key].del[rid]=[0,Date.now()];saveEd(t)});
+    go(function(){render("undo")})
+  }
+  else if(b.dataset.add){
+    var ac=b.dataset.add,inp=$("add-"+ac),nm=inp.value.trim().slice(0,60);if(!nm){inp.focus();return}
+    var nid="x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    ed[t.key].add[nid]=[nm,ac,Date.now()];saveEd(t);inp.value="";
+    undo.push(function(){ed[t.key].del[nid]=[1,Date.now()];saveEd(t)});
+    go(function(){render("add-"+ac)})
+  }
   else if(b.dataset.cat){
     var c=b.dataset.cat,w=b.nextElementSibling;if(shut[c])delete shut[c];else shut[c]=1;lsSet("pak-closed",shut);
     b.setAttribute("aria-expanded",String(!shut[c]));b.querySelector(".sign").textContent=shut[c]?"+":"−";
@@ -584,7 +678,8 @@ document.addEventListener("click",function(ev){
   }
   else if(b.dataset.tab){var tb=b.dataset.tab;if(b.getAttribute("aria-selected")==="true")return;lsPut("pak-tab-"+t.key,tb);go(function(){render(tb)},"fade")}
 });
-window.addEventListener("hashchange",function(){undo=[];go(function(){render();window.scrollTo(0,0)},trip()?"fwd":"back");syncAll()});
+document.addEventListener("keydown",function(e){if(e.key==="Enter"&&e.target.matches&&e.target.matches(".add input")){e.preventDefault();e.target.nextElementSibling.click()}});
+window.addEventListener("hashchange",function(){undo=[];editing=false;go(function(){render();window.scrollTo(0,0)},trip()?"fwd":"back");syncAll()});
 render();
 if(token)syncAll();else if(!lsRaw(LS_SKIP))lock();
 setInterval(function(){if(!document.hidden)syncAll()},20000);
