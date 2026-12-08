@@ -82,6 +82,20 @@ h1 small,.trip small{font-size:14px;font-weight:400;color:var(--muted)}
 ::view-transition{pointer-events:none}
 ::view-transition-group(*){animation-duration:.24s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
 ::view-transition-old(root),::view-transition-new(root){animation:none}
+/* Sideskift som på en telefon: den nye side glider ind fra højre, og tilbage glider den ud igen. Faner toner over. */
+.vt-fwd::view-transition-new(root){animation:in-r .34s cubic-bezier(.2,.8,.2,1)}
+.vt-fwd::view-transition-old(root){animation:out-l .34s cubic-bezier(.2,.8,.2,1) both}
+.vt-back::view-transition-old(root){animation:out-r .34s cubic-bezier(.2,.8,.2,1) both;z-index:1}
+.vt-back::view-transition-new(root){animation:in-l .34s cubic-bezier(.2,.8,.2,1)}
+.vt-fade::view-transition-old(root){animation:f-out .16s ease-out both}
+.vt-fade::view-transition-new(root){animation:f-in .2s ease-out}
+@keyframes in-r{from{transform:translateX(100%)}}
+@keyframes out-l{to{transform:translateX(-25%);opacity:0}}
+@keyframes out-r{to{transform:translateX(100%)}}
+@keyframes in-l{from{transform:translateX(-25%);opacity:0}}
+@keyframes f-out{to{opacity:0}}
+@keyframes f-in{from{opacity:0}}
+#lock.out{opacity:0;transition:opacity .2s ease-out;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*,::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -214,7 +228,7 @@ var TRIPS=[
     ]}
   ]}
 ]},
- {key:"saalbach", name:"Saalbach", lists:[
+ {key:"saalbach", name:"Saalbach", date:"uge 2 - 7, 2027", lists:[
   {key:"faelles", name:"Fælles", cats:[
     {id:"sf-foer", name:"Husk før afrejse", items:[
       ["sf-forsski","Tjek at forsikringen dækker skiløb","",""],
@@ -376,7 +390,7 @@ function render(focus){
     view.appendChild(h);
     var wrap=el("div","rows"+(shut[cat.id]?" shut":"")),inner=el("div","rows-in");wrap.inert=!!shut[cat.id];wrap.appendChild(inner);view.appendChild(wrap);
     cat.items.filter(function(it){return st(t,it[0])!==2}).concat(done).forEach(function(it){
-      var s=st(t,it[0]),q=qty(t,it),row=el("div","item");row.dataset.s=s;row.dataset.q=q;if(!shut[cat.id])row.style.viewTransitionName="i-"+it[0];
+      var s=st(t,it[0]),q=qty(t,it),row=el("div","item");row.dataset.s=s;row.dataset.q=q;
       var b=el("button","main");b.type="button";b.dataset.id=it[0];
       b.appendChild(el("span","box",MARK[s]));
       b.appendChild(el("span","name",it[1]+(/par/.test(it[2])?" (par)":"")));
@@ -399,8 +413,19 @@ function status(){
 function keep(){var a=document.activeElement;return a&&a.dataset?(a.dataset.id||a.dataset.cat||a.dataset.tab||a.id):null}
 
 // Flytter rækkerne blødt, når en ting skifter plads. Uden understøttelse tegnes der bare om.
-function go(fn){
-  if(document.startViewTransition&&!matchMedia("(prefers-reduced-motion:reduce)").matches)document.startViewTransition(fn);else fn();
+// kind: "move" lader hver række glide for sig; "fwd", "back" og "fade" animerer hele siden.
+var vtRun=0;
+function nameRows(on){
+  Array.prototype.forEach.call(document.querySelectorAll(".rows:not(.shut) .item"),function(r){r.style.viewTransitionName=on?"i-"+r.querySelector(".main").dataset.id:""});
+}
+function go(fn,kind){
+  if(!document.startViewTransition||matchMedia("(prefers-reduced-motion:reduce)").matches){fn();return}
+  var me=++vtRun,root=document.documentElement,move=!kind||kind==="move";
+  root.classList.remove("vt-fwd","vt-back","vt-fade");
+  if(move)nameRows(true);else{nameRows(false);root.classList.add("vt-"+kind)}
+  var vt=document.startViewTransition(function(){fn();if(move)nameRows(true)});
+  var end=function(){if(me!==vtRun)return;root.classList.remove("vt-fwd","vt-back","vt-fade");nameRows(false)};
+  vt.finished.then(end,end);
 }
 // ---------- deling via pakkelister-data ----------
 var busy={}, timers={};
@@ -455,7 +480,7 @@ async function open(pin,box){
   try{return dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unhex(box.iv)},await keyFrom(pin,unhex(box.salt)),unhex(box.ct)))}catch(e){return null}
 }
 var padKey=null;
-function closeLock(){var l=$("lock");l.hidden=true;l.textContent="";padKey=null}
+function closeLock(){var l=$("lock");padKey=null;l.classList.add("out");setTimeout(function(){l.hidden=true;l.textContent="";l.classList.remove("out")},200)}
 function skipLink(l){var s=el("button","link","Brug uden deling");s.type="button";s.onclick=function(){lsPut(LS_SKIP,"1");closeLock()};l.appendChild(s)}
 // Tastatur som på en telefonlås. done(pin) svarer true, når koden er taget imod; ellers rystes prikkerne.
 function pad(title,sub,done){
@@ -547,11 +572,10 @@ document.addEventListener("click",function(ev){
     var c=b.dataset.cat,w=b.nextElementSibling;if(shut[c])delete shut[c];else shut[c]=1;lsSet("pak-closed",shut);
     b.setAttribute("aria-expanded",String(!shut[c]));b.querySelector(".sign").textContent=shut[c]?"+":"−";
     w.classList.toggle("shut",!!shut[c]);w.inert=!!shut[c];
-    Array.prototype.forEach.call(w.querySelectorAll(".item"),function(r){r.style.viewTransitionName=shut[c]?"":"i-"+r.querySelector(".main").dataset.id});
   }
-  else if(b.dataset.tab){lsPut("pak-tab-"+t.key,b.dataset.tab);render(b.dataset.tab)}
+  else if(b.dataset.tab){var tb=b.dataset.tab;if(b.getAttribute("aria-selected")==="true")return;lsPut("pak-tab-"+t.key,tb);go(function(){render(tb)},"fade")}
 });
-window.addEventListener("hashchange",function(){undo=[];render();window.scrollTo(0,0);syncAll()});
+window.addEventListener("hashchange",function(){undo=[];go(function(){render();window.scrollTo(0,0)},trip()?"fwd":"back");syncAll()});
 render();
 if(token)syncAll();else if(!lsRaw(LS_SKIP))lock();
 setInterval(function(){if(!document.hidden)syncAll()},20000);
