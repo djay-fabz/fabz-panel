@@ -9,6 +9,8 @@
 :root{--bg:#fff;--ink:#111;--muted:#777;--line:#ddd;--out:#fff3c4;--done:#1a7f37;--key:#e9e9eb;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#161616;--ink:#eee;--muted:#999;--line:#333;--out:#4a3d00;--done:#5bd07f;--key:#333;color-scheme:dark}}
 *{box-sizing:border-box}
+html{touch-action:manipulation;-webkit-text-size-adjust:100%}
+button,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 main{max-width:560px;margin:0 auto;padding:16px 16px 60px}
 h1{font-size:22px;margin:0 0 12px;display:flex;align-items:center;gap:10px}
@@ -47,7 +49,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 @keyframes shake{20%,60%{transform:translateX(-10px)}40%,80%{transform:translateX(10px)}}
 @media (prefers-reduced-motion:reduce){.dots.shake{animation:none}}
 .keys{display:grid;grid-template-columns:repeat(3,76px);gap:16px 24px}
-.keys button{width:76px;height:76px;border-radius:50%;background:var(--key);font-size:30px;text-align:center}
+#lock{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.setup input{-webkit-user-select:text;user-select:text}
+.keys button{width:76px;height:76px;border-radius:50%;background:var(--key);font-size:30px;text-align:center;transition:background .25s}
+.keys button:active{background:var(--muted);transition:none}
+.keys button.plain:active{background:none;opacity:.5}
 .keys button.plain{background:none;font-size:15px}
 .setup{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px}
 .setup input{font:inherit;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
