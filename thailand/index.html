@@ -35,6 +35,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
 .item[data-s="2"] .name{text-decoration:line-through}
 .item[data-s="2"] .box{border-color:var(--done);background:var(--done);color:var(--bg)}
 .tag{font-size:12px;color:var(--muted);white-space:nowrap}
+#foot{color:var(--muted);font-size:13px;margin:24px 0 0;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#foot button{text-decoration:underline}
 #msg{color:var(--muted);font-size:13px;margin:8px 0 0}
 </style>
 </head>
@@ -45,6 +47,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-a
   <p class="hint">1 tryk = fundet frem. 2 tryk = pakket. Tryk på en pakket ting for at tage den tilbage.</p>
   <p id="msg" role="status" hidden></p>
   <div id="list"></div>
+  <p id="foot"></p>
 </main>
 <script>
 (function(){
@@ -168,19 +171,26 @@ var LISTS = [
 ];
 
 
-var LS_STATE="thai-pak-state", LS_TAB="thai-pak-tab", LS_CLOSED="thai-pak-closed";
+var LS_OLD="thai-pak-state", LS_V2="thai-pak-v2", LS_TAB="thai-pak-tab", LS_CLOSED="thai-pak-closed", LS_KEY="thai-pak-token", LS_PANEL="fabz-panel-token";
+var FILE="https://api.github.com/repos/djay-fabz/fabz-data/contents/thailand/pakkeliste.json";
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-var state=lsGet(LS_STATE,{}), shut=lsGet(LS_CLOSED,{}), tab=lsGet(LS_TAB,"faelles"), db=null, chains={}, undo=[];
+function lsRaw(k){try{return localStorage.getItem(k)}catch(e){return null}}
+// stamps: {id:[status,tid]}. Nyeste tid vinder, når to telefoner flettes.
+var stamps=lsGet(LS_V2,null), shut=lsGet(LS_CLOSED,{}), tab=lsGet(LS_TAB,"faelles"), undo=[];
+if(!stamps){stamps={};var old=lsGet(LS_OLD,{});Object.keys(old).forEach(function(k){if(old[k]===1||old[k]===2)stamps[k]=[old[k],1]});}
 if(!LISTS.some(function(l){return l.key===tab})) tab="faelles";
-function st(id){var s=state[id];return s===2?2:s===1?1:0}
+var m=/^#k=(.+)$/.exec(location.hash);
+if(m){try{localStorage.setItem(LS_KEY,decodeURIComponent(m[1]))}catch(e){}history.replaceState(null,"",location.pathname)}
+var token=lsRaw(LS_KEY)||lsRaw(LS_PANEL);
+function st(id){var v=stamps[id],s=v&&v[0];return s===2?2:s===1?1:0}
 function el(tag,cls,text){var e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-var MARK=["","\u2022","\u2713"], WORD=["mangler","fundet frem","pakket"];
+var MARK=["","•","✓"], WORD=["mangler","fundet frem","pakket"];
 
 function row(it){
   var s=st(it[0]),b=el("button","item");b.type="button";b.dataset.id=it[0];b.dataset.s=s;
   b.appendChild(el("span","box",MARK[s]));
-  b.appendChild(el("span","name",(it[2]?it[2]+" \u00d7 ":"")+it[1]));
+  b.appendChild(el("span","name",(it[2]?it[2]+" × ":"")+it[1]));
   b.setAttribute("aria-label",it[1]+", "+WORD[s]);
   return b;
 }
@@ -194,7 +204,7 @@ function render(focus){
   LISTS.filter(function(l){return l.key===tab})[0].cats.forEach(function(cat){
     var done=cat.items.filter(function(it){return st(it[0])===2});
     var h=el("button","cat-h");h.type="button";h.dataset.cat=cat.id;h.setAttribute("aria-expanded",String(!shut[cat.id]));
-    h.appendChild(el("span",null,shut[cat.id]?"+":"\u2212"));h.appendChild(el("span","n",cat.name));
+    h.appendChild(el("span",null,shut[cat.id]?"+":"−"));h.appendChild(el("span","n",cat.name));
     h.appendChild(el("span","c",done.length+"/"+cat.items.length));
     list.appendChild(h);
     if(shut[cat.id])return;
@@ -202,38 +212,78 @@ function render(focus){
   });
   if(focus){var f=document.querySelector('[data-id="'+focus+'"],[data-cat="'+focus+'"],[data-tab="'+focus+'"],#'+focus);if(f)f.focus({preventScroll:true})}
 }
-function msg(t){var m=document.getElementById("msg");m.textContent=t;m.hidden=!t}
+function msg(t){var e=document.getElementById("msg");e.textContent=t;e.hidden=!t}
+
+// ---------- deling via fabz-data ----------
+var dirty=false, busy=false, timer=null;
+function merge(remote){
+  var changed=false;
+  Object.keys(remote||{}).forEach(function(k){
+    var r=remote[k];if(!Array.isArray(r))return;
+    var l=stamps[k];
+    if(!l||r[1]>l[1]){stamps[k]=[r[0],r[1]];changed=true}
+  });
+  return changed;
+}
+function needsPush(remote){
+  return Object.keys(stamps).some(function(k){var r=(remote||{})[k];return !r||stamps[k][1]>r[1]});
+}
+function api(method,body){
+  return fetch(FILE+(method==="GET"?"?ref=main&t="+Date.now():""),{method:method,cache:"no-store",
+    headers:{Authorization:"Bearer "+token,Accept:"application/vnd.github+json"},
+    body:body?JSON.stringify(body):undefined});
+}
+function sync(tries){
+  if(!token||busy)return;
+  busy=true;
+  api("GET").then(function(r){
+    if(r.status===401){token=null;try{localStorage.removeItem(LS_KEY)}catch(e){}throw {stop:"Nøglen virker ikke længere. Krydser gemmes kun på denne telefon."}}
+    if(r.status===404)return {sha:null,items:{}};
+    if(!r.ok)throw {};
+    return r.json().then(function(j){
+      var items={};try{items=JSON.parse(atob(j.content.replace(/\s/g,""))).items||{}}catch(e){}
+      return {sha:j.sha,items:items};
+    });
+  }).then(function(rem){
+    if(merge(rem.items)){lsSet(LS_V2,stamps);var a=document.activeElement;render(a&&a.dataset?(a.dataset.id||a.dataset.cat||a.dataset.tab||a.id):null)}
+    if(!needsPush(rem.items)){dirty=false;return}
+    var body={message:"Pakkeliste Thailand",branch:"main",content:btoa(JSON.stringify({items:stamps}))};
+    if(rem.sha)body.sha=rem.sha;
+    return api("PUT",body).then(function(r){
+      if(r.status===409||r.status===422)throw {again:true};
+      if(!r.ok)throw {};
+      dirty=false;
+    });
+  }).then(function(){busy=false;status()},function(e){
+    busy=false;
+    if(e&&e.again&&(tries||0)<4){setTimeout(function(){sync((tries||0)+1)},500);return}
+    status(e&&e.stop?e.stop:"Kunne ikke gemme til den delte liste lige nu. Prøver igen.");
+  });
+}
+function status(err){
+  var f=document.getElementById("foot");f.textContent="";
+  f.appendChild(el("span",null,err||(token?"Krydser deles mellem jeres telefoner.":"Krydser gemmes kun på denne telefon.")));
+  if(token){var b=el("button",null,"Kopiér link til en anden telefon");b.type="button";b.id="share";f.appendChild(b)}
+}
 function put(id,s){
-  if(s)state[id]=s;else delete state[id];
-  lsSet(LS_STATE,state);
-  if(!db)return;
-  chains[id]=(chains[id]||Promise.resolve()).then(function(){
-    var v=st(id),ref=db.collection("pack").doc(id);
-    return v?ref.set({s:v}):ref.delete();
-  }).catch(function(){msg("Kunne ikke gemme til den delte liste. Trykket er kun gemt på denne enhed.")});
+  stamps[id]=[s,Date.now()];
+  lsSet(LS_V2,stamps);
+  dirty=true;clearTimeout(timer);timer=setTimeout(sync,1200);
 }
 document.addEventListener("click",function(ev){
   var b=ev.target.closest("button");if(!b)return;
   if(b.dataset.id){var id=b.dataset.id,old=st(id);undo.push([id,old]);put(id,old===0?1:old===1?2:0);render(old===0?id:null)}
   else if(b.id==="undo"){var u=undo.pop();if(u)put(u[0],u[1]);render("undo")}
+  else if(b.id==="share"){
+    var link=location.origin+location.pathname+"#k="+encodeURIComponent(token);
+    navigator.clipboard.writeText(link).then(function(){b.textContent="Link kopieret"},function(){b.textContent="Kunne ikke kopiere"});
+  }
   else if(b.dataset.cat){var c=b.dataset.cat;if(shut[c])delete shut[c];else shut[c]=1;lsSet(LS_CLOSED,shut);render(c)}
   else if(b.dataset.tab){tab=b.dataset.tab;lsSet(LS_TAB,tab);render(tab)}
 });
-render();
-if(window.claude&&window.claude.use){
-  window.claude.use("db").then(function(d){
-    if(!d)return;
-    db=d;
-    d.collection("pack").onSnapshot(function(snap){
-      if(snap.metadata&&snap.metadata.fromCache&&snap.empty)return;
-      var next={};
-      snap.docs.forEach(function(doc){var v=doc.data(),s=v&&v.s;if(s===1||s===2)next[doc.id]=s});
-      state=next;lsSet(LS_STATE,state);
-      var a=document.activeElement;
-      render(a&&a.dataset?(a.dataset.id||a.dataset.cat||a.dataset.tab||a.id):null);
-    },function(){db=null});
-  },function(){});
-}
+render();status();sync();
+setInterval(function(){if(!document.hidden)sync()},20000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)sync()});
 })();
 </script>
 </body>
