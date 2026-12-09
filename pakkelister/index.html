@@ -246,6 +246,21 @@ var TRIPS=[
     ]}
   ]}
 ]},
+ {key:"inden", name:"Inden vi rejser", date:"skal nås før 14. dec.", mode:"todo", lists:[
+  {key:"faelles", name:"Fælles", cats:[
+    {id:"nf-naa", name:"Skal nås", items:[]},
+    {id:"nf-koeb", name:"Indkøb", items:[]},
+    {id:"nf-rent", name:"Rengøring", items:[["n-bad","Badeværelse gjort rent","",""],["n-spejl","Spejle pudset","",""],["n-koek","Køkken gjort rent","",""],["n-koel","Køleskab tømt","",""],["n-stoev","Støvsuget","",""],["n-gulv","Gulve vasket","",""],["n-seng","Sengetøj skiftet","",""],["n-vask","Vasketøj vasket og tørret","",""],["n-affald","Affald båret ud","",""]]}
+  ]},
+  {key:"victoria", name:"Victoria", cats:[
+    {id:"nv-naa", name:"Skal nås", items:[]},
+    {id:"nv-koeb", name:"Indkøb", items:[]}
+  ]},
+  {key:"oscar", name:"Oscar", cats:[
+    {id:"no-naa", name:"Skal nås", items:[]},
+    {id:"no-koeb", name:"Indkøb", items:[]}
+  ]}
+ ]},
  {key:"saalbach", name:"Saalbach", date:"uge 2 - 7, 2027", lists:[
   {key:"faelles", name:"Fælles", cats:[
     {id:"sf-foer", name:"Husk før afrejse", items:[]},
@@ -320,18 +335,18 @@ function render(focus){
     });
     status();return;
   }
-  var back=el("a",null,"‹ Lister");back.href="#";title.appendChild(back);title.appendChild(el("span",null,t.name));if(t.date)title.appendChild(el("small",null,t.date));document.title="Pakkeliste "+t.name;
+  var back=el("a",null,"‹ Lister");back.href="#";title.appendChild(back);title.appendChild(el("span",null,t.name));if(t.date)title.appendChild(el("small",null,t.date));var todo=t.mode==="todo";document.title=(todo?"":"Pakkeliste ")+t.name;
   var tab=lsRaw("pak-tab-"+t.key);if(!t.lists.some(function(l){return l.key===tab}))tab=t.lists[0].key;
   var top=el("div","top");
   t.lists.forEach(function(l){var b=el("button",null,l.name);b.type="button";b.dataset.tab=l.key;b.setAttribute("aria-selected",String(l.key===tab));top.appendChild(b)});
   var u=el("button",null,"Fortryd");u.type="button";u.id="undo";u.disabled=!undo.length;top.appendChild(u);
   view.appendChild(top);
   var bar=el("div","bar");
-  bar.appendChild(el("p","hint",editing?"Flyt ting med pilene, eller tilføj nye nederst i hver kategori. Tryk Køb på det, der skal købes først.":"1 tryk = fundet frem. 2 tryk = pakket. Pakkede ting er låst, til du trykker Pak ud. Ret antallet med \u2212 og +. Swipe en ting til venstre for at fjerne den."));
+  bar.appendChild(el("p","hint",todo?(editing?"Flyt punkter op og ned med pilene.":"Tryk for at krydse af. Skriv nye punkter nederst i hver kategori. Swipe et punkt til venstre for at fjerne det."):editing?"Flyt ting med pilene, eller tilføj nye nederst i hver kategori. Tryk Køb på det, der skal købes først.":"1 tryk = fundet frem. 2 tryk = pakket. Pakkede ting er låst, til du trykker Pak ud. Ret antallet med \u2212 og +. Swipe en ting til venstre for at fjerne den."));
   var eb=el("button","unpack",editing?"Færdig":"Ret listen");eb.type="button";eb.id="edit";bar.appendChild(eb);
   view.appendChild(bar);
   var cur=t.lists.filter(function(l){return l.key===tab})[0],toBuy=[];
-  if(!editing)cur.cats.forEach(function(cat){eff(t,cat).forEach(function(it){if(isBuy(t,it[0])&&st(t,it[0])!==2)toBuy.push(it)})});
+  if(!editing&&!todo)cur.cats.forEach(function(cat){eff(t,cat).forEach(function(it){if(isBuy(t,it[0])&&st(t,it[0])!==2)toBuy.push(it)})});
   if(toBuy.length){
     var bh=el("div","cat-h buy-h");bh.appendChild(el("span","n","Skal købes"));bh.appendChild(el("span","c",String(toBuy.length)));view.appendChild(bh);
     var bw=el("div","rows");var bi=el("div","rows-in");bw.appendChild(bi);view.appendChild(bw);
@@ -355,12 +370,9 @@ function render(focus){
         var up=el("button","q","\u2191");up.type="button";up.id="up-"+it[0];up.dataset.mv="-1";up.dataset.it=it[0];up.disabled=i===0;up.setAttribute("aria-label","Flyt "+it[1]+" op");
         var dn=el("button","q","\u2193");dn.type="button";dn.id="dn-"+it[0];dn.dataset.mv="1";dn.dataset.it=it[0];dn.disabled=i===list.length-1;dn.setAttribute("aria-label","Flyt "+it[1]+" ned");
         var by=el("button","unpack","Køb");by.type="button";by.id="buy-"+it[0];by.dataset.buy=it[0];by.setAttribute("aria-pressed",String(isBuy(t,it[0])));by.setAttribute("aria-label",it[1]+" skal købes");
-        row.appendChild(up);row.appendChild(dn);row.appendChild(nm);row.appendChild(by);inner.appendChild(row);
+        row.appendChild(up);row.appendChild(dn);row.appendChild(nm);if(!todo)row.appendChild(by);inner.appendChild(row);
       });
-      var add=el("div","add"),inp=el("input");inp.type="text";inp.id="add-"+cat.id;inp.maxLength=60;inp.placeholder="Ny ting";inp.autocomplete="off";inp.setAttribute("aria-label","Ny ting i "+cat.name);
-      if(typed[inp.id])inp.value=typed[inp.id];
-      var ab=el("button","unpack","Tilføj");ab.type="button";ab.dataset.add=cat.id;
-      add.appendChild(inp);add.appendChild(ab);inner.appendChild(add);
+      inner.appendChild(addRow(cat,typed,"Ny ting"));
       return;
     }
     list.filter(function(it){return st(t,it[0])!==2}).concat(done).forEach(function(it){
@@ -373,13 +385,15 @@ function render(focus){
       var n=el("span","qn",String(q));
       var pl=el("button","q","+");pl.type="button";pl.id="q-"+it[0]+"-p";pl.dataset.q="1";pl.dataset.of=it[0];pl.setAttribute("aria-label","Flere "+it[1]);
       row.appendChild(b);
-      if(s===2){
+      if(todo){b.setAttribute("aria-label",it[1]+", "+(s===2?"gjort":"mangler"))}
+      else if(s===2){
         b.disabled=true;
         var un=el("button","unpack","Pak ud");un.type="button";un.id="u-"+it[0];un.dataset.unpack=it[0];un.setAttribute("aria-label","Pak "+it[1]+" ud igen");
         row.appendChild(n);row.appendChild(un);
       }else{row.appendChild(m);row.appendChild(n);row.appendChild(pl)}
       inner.appendChild(swipe(row,it));
     });
+    if(todo)inner.appendChild(addRow(cat,typed,"Nyt punkt"));
   });
   status();
   if(focus){var f=document.querySelector('[data-id="'+focus+'"],[data-cat="'+focus+'"],[data-tab="'+focus+'"],#'+focus);if(f)f.focus({preventScroll:true})}
@@ -388,6 +402,12 @@ function render(focus){
 function swipe(row,it){
   var w=el("div","sw"),rm=el("button","sw-rm","Fjern");rm.type="button";rm.dataset.rm=it[0];rm.tabIndex=-1;rm.setAttribute("aria-label","Fjern "+it[1]);
   w.appendChild(rm);w.appendChild(row);return w;
+}
+function addRow(cat,typed,ph){
+  var add=el("div","add"),inp=el("input");inp.type="text";inp.id="add-"+cat.id;inp.maxLength=80;inp.placeholder=ph;inp.autocomplete="off";inp.setAttribute("aria-label",ph+" i "+cat.name);
+  if(typed[inp.id])inp.value=typed[inp.id];
+  var ab=el("button","unpack","Tilføj");ab.type="button";ab.dataset.add=cat.id;
+  add.appendChild(inp);add.appendChild(ab);return add;
 }
 function status(){
   var f=$("foot");f.textContent="";
@@ -553,7 +573,8 @@ document.addEventListener("click",function(ev){
   var t=trip();
   if(b.id==="share-on"){lsPut(LS_SKIP,null);lock();return}
   if(!t)return;
-  if(b.dataset.id){var id=b.dataset.id,old=st(t,id);if(old===2)return;var q0=qty(t,find(t,id));undo.push(function(){put(t,id,old,q0)});put(t,id,old+1);go(function(){render(old===0?id:"u-"+id)})}
+  if(b.dataset.id&&t.mode==="todo"){var tid=b.dataset.id,was2=st(t,tid);undo.push(function(){put(t,tid,was2)});put(t,tid,was2===2?0:2);go(function(){render(tid)})}
+  else if(b.dataset.id){var id=b.dataset.id,old=st(t,id);if(old===2)return;var q0=qty(t,find(t,id));undo.push(function(){put(t,id,old,q0)});put(t,id,old+1);go(function(){render(old===0?id:"u-"+id)})}
   else if(b.dataset.unpack){var ui=b.dataset.unpack;var uq=qty(t,find(t,ui));undo.push(function(){put(t,ui,2,uq)});put(t,ui,0);go(function(){render(ui)})}
   else if(b.dataset.of){var it=find(t,b.dataset.of),qa=qty(t,it),q1=Math.max(0,qa+Number(b.dataset.q)),sa=st(t,it[0]);if(q1!==qa){undo.push(function(){put(t,it[0],sa,qa)});put(t,it[0],sa,q1)}render(q1===0?"q-"+it[0]+"-p":b.id)}
   else if(b.id==="undo"){var u=undo.pop();if(u)u();go(function(){render("undo")})}
@@ -574,7 +595,7 @@ document.addEventListener("click",function(ev){
   }
   else if(b.dataset.rm){removeItem(t,b.dataset.rm)}
   else if(b.dataset.add){
-    var ac=b.dataset.add,inp=$("add-"+ac),nm=inp.value.trim().slice(0,60);if(!nm){inp.focus();return}
+    var ac=b.dataset.add,inp=$("add-"+ac),nm=inp.value.trim().slice(0,80);if(!nm){inp.focus();return}
     var nid="x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
     ed[t.key].add[nid]=[nm,ac,Date.now()];saveEd(t);inp.value="";
     undo.push(function(){ed[t.key].del[nid]=[1,Date.now()];saveEd(t)});
